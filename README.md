@@ -18,7 +18,7 @@ main
 
 ## 特性
 
-- Windows 原生支持：支持在 Windows 系统中直接通过 PowerShell 安装和运行，不依赖 WSL2。
+- Windows 原生支持：支持在 Windows 系统中直接通过 PowerShell 安装和运行。
 - Linux / macOS 支持：提供 Bash 一键安装脚本。
 - 桌面端支持：仓库包含 desktop-electron 桌面客户端源码。
 - CLI 支持：安装后提供 `qiqiclaw` 命令行入口。
@@ -45,12 +45,6 @@ $installer = [ScriptBlock]::Create((irm https://raw.githubusercontent.com/xzly11
 & $installer -SkipSetup
 ```
 
-Windows 安装目标：
-
-```text
-%USERPROFILE%\.hermes\hermes-agent
-```
-
 安装完成后，重新打开 PowerShell，然后运行：
 
 ```powershell
@@ -59,7 +53,7 @@ qiqiclaw doctor
 qiqiclaw
 ```
 
-说明：QiQiClaw 支持 Windows 原生运行，不要求安装 WSL2。若你的系统缺少 Git、Python 或 Node.js，安装脚本会尽量完成用户级依赖准备；如果系统策略限制 PowerShell 脚本执行，请使用上面的 `-ExecutionPolicy Bypass` 命令。
+说明：QiQiClaw 支持 Windows 原生运行。若你的系统缺少 Git、Python 或 Node.js，安装脚本会尽量完成用户级依赖准备；如果系统策略限制 PowerShell 脚本执行，请使用上面的 `-ExecutionPolicy Bypass` 命令。
 
 ### Linux / macOS 安装
 
@@ -291,7 +285,7 @@ npm run dev
 
 ## Windows 原生支持说明
 
-QiQiClaw 的目标是支持 Windows 原生运行，不依赖 WSL2。Windows 场景使用 PowerShell 安装脚本 `scripts/install.ps1`，并通过 Python 虚拟环境和用户级依赖完成安装。
+QiQiClaw 的目标是支持 Windows 原生运行。Windows 场景使用 PowerShell 安装脚本 `scripts/install.ps1`，并通过 Python 虚拟环境和用户级依赖完成安装。
 
 如果 Windows 环境中缺少必要组件，请优先检查：
 
