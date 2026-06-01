@@ -1,0 +1,9 @@
+{
+  "name": "qiqiclaw-web-compat",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Compatibility stub for legacy web build/update hooks.",
+  "scripts": {
+    "build": "node -e \"process.exit(0)\""
+  }
+}

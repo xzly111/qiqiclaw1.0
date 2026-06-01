@@ -1,0 +1,10 @@
+[Desktop Entry]
+Name=QiQi Claw Desktop
+Exec=AppRun --no-sandbox %U
+Terminal=false
+Type=Application
+Icon=qiqiclaw-desktop
+StartupWMClass=QiQi Claw Desktop
+X-AppImage-Version=2.0.0
+Comment=QiQi Claw Desktop — Marvis 风格桌面管理客户端
+Categories=Utility;

@@ -1,0 +1,38 @@
+#!/bin/bash
+set -e
+
+LOGFILE="$HOME/.qiqiclaw/desktop-startup.log"
+mkdir -p "$(dirname "$LOGFILE")"
+
+echo "===== QiQi Claw Desktop $(date) =====" >> "$LOGFILE"
+echo "DISPLAY=$DISPLAY WAYLAND=$WAYLAND_DISPLAY SESSION=$XDG_SESSION_TYPE" >> "$LOGFILE"
+
+THIS="$0"
+args=("$@")
+NUMBER_OF_ARGS="$#"
+
+if [ -z "$APPDIR" ] ; then
+  path="$(dirname "$(readlink -f "${THIS}")")"
+  while [[ "$path" != "" && ! -e "$path/$1" ]]; do
+    path=${path%/*}
+  done
+  APPDIR="$path"
+fi
+
+export PATH="${APPDIR}:${APPDIR}/usr/sbin:${PATH}"
+export LD_LIBRARY_PATH="${APPDIR}/usr/lib:${LD_LIBRARY_PATH}"
+
+BIN="$APPDIR/qiqiclaw-desktop"
+
+echo "[diag] qiqiclaw: $(which qiqiclaw 2>/dev/null || echo NOT_FOUND)" >> "$LOGFILE"
+echo "[diag] port 9119: $(ss -tlnp 2>/dev/null | grep -q ':9119' && echo OCCUPIED || echo FREE)" >> "$LOGFILE"
+echo "[diag] launching X11: $BIN" >> "$LOGFILE"
+
+# 不强制 ozone wayland — 让 Electron 默认使用 X11 (XWayland)
+unset ELECTRON_OZONE_PLATFORM_HINT
+
+if [ $NUMBER_OF_ARGS -eq 0 ] ; then
+  exec "$BIN" --disable-gpu --no-sandbox
+else
+  exec "$BIN" --disable-gpu --no-sandbox "${args[@]}"
+fi
