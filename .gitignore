@@ -78,3 +78,9 @@ ui-tui/node_modules/
 squashfs-root/
 *.AppImage
 *.asar
+desktop-electron/dist/
+desktop-electron/release/
+desktop-electron/.cache/
+desktop-electron/.vite/
+desktop-electron/.agents/
+desktop-electron/.claude/
