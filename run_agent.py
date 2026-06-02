@@ -8337,17 +8337,32 @@ class AIAgent:
         Responses API compatibility (e.g. if the session falls back to a
         Codex provider later).
 
-        Fields stripped: call_id, response_item_id
+        Fields stripped: call_id, response_item_id.  When call_id is present,
+        it becomes the outgoing Chat Completions id so role="tool"
+        tool_call_id values continue to match after the internal fields are
+        removed.
         """
         tool_calls = api_msg.get("tool_calls")
         if not isinstance(tool_calls, list):
             return api_msg
         _STRIP_KEYS = {"call_id", "response_item_id"}
-        api_msg["tool_calls"] = [
-            {k: v for k, v in tc.items() if k not in _STRIP_KEYS}
-            if isinstance(tc, dict) else tc
-            for tc in tool_calls
-        ]
+        sanitized_tool_calls = []
+        for tc in tool_calls:
+            if not isinstance(tc, dict):
+                sanitized_tool_calls.append(tc)
+                continue
+            sanitized = dict(tc)
+            call_id = sanitized.get("call_id")
+            if isinstance(call_id, str) and call_id.strip():
+                sanitized["id"] = call_id.strip()
+            elif not sanitized.get("id"):
+                response_item_id = sanitized.get("response_item_id")
+                if isinstance(response_item_id, str) and response_item_id.strip():
+                    sanitized["id"] = response_item_id.strip()
+            for key in _STRIP_KEYS:
+                sanitized.pop(key, None)
+            sanitized_tool_calls.append(sanitized)
+        api_msg["tool_calls"] = sanitized_tool_calls
         return api_msg
 
     @staticmethod

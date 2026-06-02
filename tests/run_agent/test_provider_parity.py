@@ -144,6 +144,38 @@ class TestBuildApiKwargsOpenRouter:
         assert messages[1]["tool_calls"][0]["response_item_id"] == "fc_123"
         assert "codex_reasoning_items" in messages[1]
 
+    def test_chat_messages_use_call_id_as_outgoing_tool_call_id(self, monkeypatch):
+        agent = _make_agent(monkeypatch, "custom", base_url="https://api.deepseek.com/v1")
+        messages = [
+            {"role": "user", "content": "hi"},
+            {
+                "role": "assistant",
+                "content": "Checking now.",
+                "tool_calls": [
+                    {
+                        "id": "fc_123",
+                        "call_id": "call_123",
+                        "response_item_id": "fc_123",
+                        "type": "function",
+                        "function": {
+                            "name": "terminal",
+                            "arguments": "{\"command\":\"pwd\"}",
+                        },
+                    }
+                ],
+            },
+            {"role": "tool", "tool_call_id": "call_123", "content": "/tmp"},
+        ]
+
+        kwargs = agent._build_api_kwargs(messages)
+
+        tool_call = kwargs["messages"][1]["tool_calls"][0]
+        assert tool_call["id"] == "call_123"
+        assert kwargs["messages"][2]["tool_call_id"] == "call_123"
+        assert "call_id" not in tool_call
+        assert "response_item_id" not in tool_call
+        assert messages[1]["tool_calls"][0]["id"] == "fc_123"
+
     def test_gemini_native_passes_base_url_for_top_level_thinking_config(self, monkeypatch):
         agent = _make_agent(
             monkeypatch,

@@ -115,6 +115,8 @@ class ChatCompletionsTransport(ProviderTransport):
         Strips Codex Responses API fields (``codex_reasoning_items`` /
         ``codex_message_items`` on the message, ``call_id``/``response_item_id``
         on tool_calls) that strict chat-completions providers reject with 400/422.
+        When ``call_id`` is present, it becomes the outgoing Chat Completions
+        ``id`` so following role="tool" messages still reference the same call.
         """
         needs_sanitize = False
         for msg in messages:
@@ -145,6 +147,13 @@ class ChatCompletionsTransport(ProviderTransport):
             if isinstance(tool_calls, list):
                 for tc in tool_calls:
                     if isinstance(tc, dict):
+                        call_id = tc.get("call_id")
+                        if isinstance(call_id, str) and call_id.strip():
+                            tc["id"] = call_id.strip()
+                        elif not tc.get("id"):
+                            response_item_id = tc.get("response_item_id")
+                            if isinstance(response_item_id, str) and response_item_id.strip():
+                                tc["id"] = response_item_id.strip()
                         tc.pop("call_id", None)
                         tc.pop("response_item_id", None)
         return sanitized

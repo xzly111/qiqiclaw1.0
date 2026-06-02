@@ -46,6 +46,32 @@ class TestChatCompletionsBasic:
         assert "codex_reasoning_items" in msgs[0]
         assert "codex_message_items" in msgs[0]
 
+    def test_convert_messages_prefers_call_id_for_chat_tool_call_id(self, transport):
+        msgs = [
+            {
+                "role": "assistant",
+                "content": "ok",
+                "tool_calls": [
+                    {
+                        "id": "fc_1",
+                        "call_id": "call_1",
+                        "response_item_id": "fc_1",
+                        "type": "function",
+                        "function": {"name": "t", "arguments": "{}"},
+                    }
+                ],
+            },
+            {"role": "tool", "tool_call_id": "call_1", "content": "done"},
+        ]
+
+        result = transport.convert_messages(msgs)
+
+        assert result[0]["tool_calls"][0]["id"] == "call_1"
+        assert "call_id" not in result[0]["tool_calls"][0]
+        assert "response_item_id" not in result[0]["tool_calls"][0]
+        assert result[1]["tool_call_id"] == "call_1"
+        assert msgs[0]["tool_calls"][0]["id"] == "fc_1"
+
 
 class TestChatCompletionsBuildKwargs:
 
