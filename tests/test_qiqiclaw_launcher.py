@@ -50,6 +50,14 @@ def test_node_bootstrap_uses_qiqiclaw_data_home_default():
     assert "HERMES_HOME" not in src
 
 
+def test_env_example_points_to_qiqiclaw_home_only():
+    example = Path(__file__).resolve().parents[1] / ".env.example"
+    src = example.read_text()
+
+    assert "~/.qiqiclaw/.env" in src
+    assert "~/.hermes/.env" not in src
+
+
 def test_python_defaults_use_desktop_compatible_home(monkeypatch):
     monkeypatch.delenv("QIQICLAW_HOME", raising=False)
 
