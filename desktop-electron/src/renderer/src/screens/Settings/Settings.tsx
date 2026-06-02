@@ -43,7 +43,7 @@ function makeApiKeyMask(length: number): string {
 // Read cached values from localStorage for instant display
 function getCachedVersion(): string | null {
   try {
-    return localStorage.getItem("hermes-version-cache");
+    return localStorage.getItem("qiqiclaw-version-cache");
   } catch {
     return null;
   }
@@ -51,7 +51,7 @@ function getCachedVersion(): string | null {
 
 function getCachedOpenClaw(): { found: boolean; path: string | null } | null {
   try {
-    const raw = localStorage.getItem("hermes-openclaw-cache");
+    const raw = localStorage.getItem("qiqiclaw-openclaw-cache");
     return raw ? JSON.parse(raw) : null;
   } catch {
     return null;
@@ -85,7 +85,7 @@ function Settings({ profile }: { profile?: string }): React.JSX.Element {
     cachedClaw?.path ?? null,
   );
   const [migrationDismissed, setMigrationDismissed] = useState(
-    () => localStorage.getItem("hermes-openclaw-dismissed") === "true",
+    () => localStorage.getItem("qiqiclaw-openclaw-dismissed") === "true",
   );
   const [migrating, setMigrating] = useState(false);
   const [migrationLog, setMigrationLog] = useState("");
@@ -177,19 +177,19 @@ function Settings({ profile }: { profile?: string }): React.JSX.Element {
       setQiQiClawVersion(v);
       if (v) {
         try {
-          localStorage.setItem("hermes-version-cache", v);
+          localStorage.setItem("qiqiclaw-version-cache", v);
         } catch {
           /* ignore */
         }
       }
     });
 
-    if (localStorage.getItem("hermes-openclaw-dismissed") !== "true") {
+    if (localStorage.getItem("qiqiclaw-openclaw-dismissed") !== "true") {
       window.qiqiclawAPI.checkOpenClaw().then((claw) => {
         setOpenclawFound(claw.found);
         setOpenclawPath(claw.path);
         try {
-          localStorage.setItem("hermes-openclaw-cache", JSON.stringify(claw));
+          localStorage.setItem("qiqiclaw-openclaw-cache", JSON.stringify(claw));
         } catch {
           /* ignore */
         }
@@ -232,7 +232,7 @@ function Settings({ profile }: { profile?: string }): React.JSX.Element {
   }
 
   function handleDismissMigration(): void {
-    localStorage.setItem("hermes-openclaw-dismissed", "true");
+    localStorage.setItem("qiqiclaw-openclaw-dismissed", "true");
     setMigrationDismissed(true);
   }
 
@@ -380,7 +380,7 @@ function Settings({ profile }: { profile?: string }): React.JSX.Element {
       setQiQiClawVersion(v);
       if (v) {
         try {
-          localStorage.setItem("hermes-version-cache", v);
+          localStorage.setItem("qiqiclaw-version-cache", v);
         } catch {
           /* ignore */
         }
@@ -653,7 +653,7 @@ function Settings({ profile }: { profile?: string }): React.JSX.Element {
             </div>
             <div className="settings-api-key-banner-desc">
               {connMode === "ssh"
-                ? "SSH mode: add API_SERVER_KEY=<your-key> to ~/.hermes/profiles/<profile>/.env on the remote host, then restart the gateway there."
+                ? "SSH mode: add API_SERVER_KEY=<your-key> to ~/.qiqiclaw/profiles/<profile>/.env on the remote host, then restart the gateway there."
                 : "Remote mode: add API_SERVER_KEY=<your-key> to the .env on your remote QiQiClaw server, then restart the gateway."}
             </div>
           </div>
@@ -747,7 +747,7 @@ function Settings({ profile }: { profile?: string }): React.JSX.Element {
                 type="text"
                 value={sshUser}
                 onChange={(e) => setSshUser(e.target.value)}
-                placeholder="hermes"
+                placeholder="qiqiclaw"
               />
             </div>
             <div className="settings-field">

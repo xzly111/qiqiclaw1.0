@@ -189,7 +189,7 @@ def _augment_path_with_known_tools() -> None:
 
     Fixes the "User PATH was just updated but my process can't see it" gap on
     Windows.  When install.ps1 runs, it adds entries like
-    ``%USERPROFILE%\\.hermes\\git\\bin`` to the User PATH via
+    ``%USERPROFILE%\\.qiqiclaw\\git\\bin`` to the User PATH via
     ``SetEnvironmentVariable(..., "User")``.  That write propagates to newly
     *spawned* processes only -- already-running shells (including the one the
     user invokes ``qiqiclaw`` from right after install) retain their old PATH.
@@ -213,7 +213,7 @@ def _augment_path_with_known_tools() -> None:
     user_profile = os.environ.get("USERPROFILE", "")
     local_appdata = os.environ.get("LOCALAPPDATA", "")
     qiqiclaw_home = os.environ.get("QIQICLAW_HOME") or (
-        os.path.join(user_profile, ".hermes") if user_profile else ""
+        os.path.join(user_profile, ".qiqiclaw") if user_profile else ""
     )
 
     # Known tool dirs installed by scripts/install.ps1.  Kept in sync with
@@ -227,7 +227,7 @@ def _augment_path_with_known_tools() -> None:
         # QiQi Claw venv Scripts directory -- host of the qiqiclaw.exe shim itself,
         # also where any pip-installed console scripts land.  Usually already
         # on PATH when the user invokes qiqiclaw, but harmless to include.
-        os.path.join(qiqiclaw_home, "hermes-agent", "venv", "Scripts")
+        os.path.join(qiqiclaw_home, "qiqiclaw", "venv", "Scripts")
         if qiqiclaw_home
         else "",
         # WinGet packages directory -- where ``winget install`` drops CLI

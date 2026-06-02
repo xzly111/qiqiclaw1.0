@@ -5,7 +5,7 @@ def test_project_launcher_uses_desktop_compatible_home_default():
     launcher = Path(__file__).resolve().parents[1] / "qiqiclaw"
     src = launcher.read_text()
 
-    assert 'Path.home() / ".hermes"' in src
+    assert 'Path.home() / ".qiqiclaw"' in src
     assert 'script_dir / ".qiqiclaw"' not in src
     assert "HERMES_HOME" not in src
 
@@ -44,9 +44,8 @@ def test_node_bootstrap_uses_qiqiclaw_data_home_default():
     helper = Path(__file__).resolve().parents[1] / "scripts" / "lib" / "node-bootstrap.sh"
     src = helper.read_text()
 
-    assert 'QIQICLAW_HOME="${QIQICLAW_HOME:-$HOME/.hermes}"' in src
+    assert 'QIQICLAW_HOME="${QIQICLAW_HOME:-$HOME/.qiqiclaw}"' in src
     assert "HERMES_HOME" not in src
-    assert 'QIQICLAW_HOME="${QIQICLAW_HOME:-$HOME/.qiqiclaw}"' not in src
 
 
 def test_python_defaults_use_desktop_compatible_home(monkeypatch):
@@ -54,5 +53,5 @@ def test_python_defaults_use_desktop_compatible_home(monkeypatch):
 
     from qiqiclaw_constants import get_default_qiqiclaw_root, get_qiqiclaw_home
 
-    assert get_qiqiclaw_home() == Path.home() / ".hermes"
-    assert get_default_qiqiclaw_root() == Path.home() / ".hermes"
+    assert get_qiqiclaw_home() == Path.home() / ".qiqiclaw"
+    assert get_default_qiqiclaw_root() == Path.home() / ".qiqiclaw"

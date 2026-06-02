@@ -16,7 +16,7 @@ def _main() -> None:
 
     data_home = (
         os.environ.get("QIQICLAW_HOME")
-        or str(Path.home() / ".hermes")
+        or str(Path.home() / ".qiqiclaw")
     )
 
     os.environ.setdefault("QIQICLAW_HOME", data_home)

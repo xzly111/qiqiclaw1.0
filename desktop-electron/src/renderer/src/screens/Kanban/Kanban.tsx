@@ -109,7 +109,7 @@ const HQ_BOARD_SLUG = "__claw3d_hq__";
 
 // localStorage key for remembering which board the user last viewed across
 // sessions. Stored value is either a real board slug or HQ_BOARD_SLUG.
-const ACTIVE_BOARD_LS_KEY = "hermes:kanban:active-board";
+const ACTIVE_BOARD_LS_KEY = "qiqiclaw:kanban:active-board";
 
 function readStoredActiveBoard(): string | null {
   try {

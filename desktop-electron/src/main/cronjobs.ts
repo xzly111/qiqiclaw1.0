@@ -4,9 +4,9 @@ import { join } from "path";
 import { execFile } from "child_process";
 import {
   buildQiqiclawEnv,
-  QIQICLAW_HOME,
   QIQICLAW_PYTHON,
-  hermesCliArgs,
+  QIQICLAW_REPO,
+  qiqiclawCliArgs,
 } from "./installer";
 import { profileHome } from "./utils";
 import { isRemoteMode, getApiUrl, getRemoteAuthHeader } from "./qiqiclaw";
@@ -148,7 +148,7 @@ function runCronCommand(
   args: string[],
   profile?: string,
 ): Promise<{ success: boolean; output: string; error?: string }> {
-  const cliArgs = hermesCliArgs();
+  const cliArgs = qiqiclawCliArgs();
   if (profile && profile !== "default") {
     cliArgs.push("-p", profile);
   }
@@ -159,7 +159,7 @@ function runCronCommand(
       QIQICLAW_PYTHON,
       cliArgs,
       {
-        cwd: join(QIQICLAW_HOME, "hermes-agent"),
+        cwd: QIQICLAW_REPO,
         env: buildQiqiclawEnv({ TERM: "dumb" }),
         timeout: 15000,
         ...HIDDEN_SUBPROCESS_OPTIONS,

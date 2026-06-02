@@ -51,9 +51,9 @@ describe("Electron main process hardening", () => {
     expect(preloadSrc).not.toContain("@electron-toolkit/preload");
   });
 
-  it("runs hermes doctor without a shell-built command string", () => {
+  it("runs qiqiclaw doctor without a shell-built command string", () => {
     expect(installerSrc).toContain(
-      'execFileSync(QIQICLAW_PYTHON, hermesCliArgs(["doctor"])',
+      'execFileSync(QIQICLAW_PYTHON, qiqiclawCliArgs(["doctor"])',
     );
     expect(installerSrc).not.toContain("execSync(`");
   });

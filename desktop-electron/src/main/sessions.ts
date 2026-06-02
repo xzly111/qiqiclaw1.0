@@ -186,7 +186,7 @@ export function dedupeSearchRowsBySession<T extends { session_id: string }>(
 
 function getDb(readonly = true): Database.Database | null {
   // Open the active profile's session DB — named profiles keep their
-  // sessions under ~/.hermes/profiles/<name>/state.db (issue #311).
+  // sessions under ~/.qiqiclaw/profiles/<name>/state.db (issue #311).
   const dbPath = activeStateDbPath();
   if (!existsSync(dbPath)) return null;
   return new Database(dbPath, readonly ? { readonly: true } : {});

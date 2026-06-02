@@ -32,7 +32,7 @@ vi.mock("../src/main/installer", () => ({
   QIQICLAW_HOME: TEST_HOME,
   QIQICLAW_PYTHON: "/usr/bin/python3",
   QIQICLAW_REPO: "/dev/null",
-  hermesCliArgs: () => ["gateway"],
+  qiqiclawCliArgs: () => ["gateway"],
   getEnhancedPath: () => process.env.PATH || "",
 }));
 

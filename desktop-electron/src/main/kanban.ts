@@ -1,10 +1,9 @@
 import { execFile, ExecFileOptions } from "child_process";
-import { join } from "path";
 import {
-  QIQICLAW_HOME,
   QIQICLAW_PYTHON,
+  QIQICLAW_REPO,
   buildQiqiclawEnv,
-  hermesCliArgs,
+  qiqiclawCliArgs,
 } from "./installer";
 import { isRemoteOnlyMode } from "./qiqiclaw";
 import { getConnectionConfig } from "./config";
@@ -119,14 +118,14 @@ async function runKanban(
     });
   }
 
-  const cliArgs = hermesCliArgs();
+  const cliArgs = qiqiclawCliArgs();
   if (opts.profile && opts.profile !== "default") {
     cliArgs.push("-p", opts.profile);
   }
   cliArgs.push("kanban", ...args);
 
   const execOpts: ExecFileOptions = {
-    cwd: join(QIQICLAW_HOME, "hermes-agent"),
+    cwd: QIQICLAW_REPO,
     timeout: opts.timeoutMs ?? KANBAN_TIMEOUT_MS,
     env: buildQiqiclawEnv(),
     maxBuffer: 16 * 1024 * 1024,

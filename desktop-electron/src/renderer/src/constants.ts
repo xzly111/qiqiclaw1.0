@@ -16,7 +16,7 @@ export interface SectionDef {
 
 export const PROVIDERS = {
   // Ordered for the Providers / model-picker dropdown.  Each value must
-  // match a provider name `hermes-agent` recognises (see
+  // match a provider name QiQiClaw recognises (see
   // hermes_cli/auth.py::resolve_provider — _PROVIDER_ALIASES + PROVIDER_REGISTRY)
   // so the gateway routes correctly when the user picks the entry.  The
   // catch-all `custom` stays last for unlisted OpenAI-compatible endpoints.
@@ -126,6 +126,18 @@ export const PROVIDERS = {
       needsKey: true,
     },
     {
+      id: "deepseek",
+      name: "DeepSeek",
+      desc: "constants.deepseekHint",
+      tag: "",
+      envKey: "DEEPSEEK_API_KEY",
+      url: "https://platform.deepseek.com/api_keys",
+      placeholder: "sk-...",
+      configProvider: "deepseek",
+      baseUrl: "https://api.deepseek.com/v1",
+      needsKey: true,
+    },
+    {
       id: "openai-codex",
       name: "constants.openaiCodexName",
       desc: "constants.openaiCodexDesc",
@@ -189,9 +201,9 @@ export const PROVIDERS = {
 };
 
 // Subscription / OAuth-plan providers — these authenticate through an
-// interactive browser login (`hermes auth add <id> --type oauth`) rather
+// interactive browser login (`qiqiclaw auth add <id> --type oauth`) rather
 // than a static API key. The Providers screen renders a "Sign in" card
-// for each. Values must match hermes-agent's provider registry.
+// for each. Values must match QiQiClaw's provider registry.
 export interface OAuthProviderDef {
   id: string;
   name: string;
@@ -223,7 +235,7 @@ export const OAUTH_PROVIDERS: OAuthProviderDef[] = [
   // Nous Portal OAuth — issue #367 Bug 2. The engine's
   // PROVIDER_REGISTRY registers `nous` with auth_type="oauth_device_code";
   // without this card the only way to trigger the sign-in flow was
-  // `hermes auth add nous --type oauth` from PowerShell.
+  // `qiqiclaw auth add nous --type oauth` from PowerShell.
   {
     id: "nous",
     name: "Nous Portal (OAuth)",
@@ -897,7 +909,7 @@ export const UNIX_INSTALL_CMD =
   "curl -fsSL https://raw.githubusercontent.com/xzly111/qiqiclaw/main/scripts/install.sh | bash";
 export const INSTALL_CMD_UNIX = UNIX_INSTALL_CMD;
 export const WINDOWS_INSTALL_CMD =
-  "powershell -NoProfile -ExecutionPolicy Bypass -c \"$qiqiclawHome = Join-Path $env:USERPROFILE '.hermes'; $installDir = Join-Path $qiqiclawHome 'hermes-agent'; $installer = [ScriptBlock]::Create((irm https://raw.githubusercontent.com/xzly111/qiqiclaw/main/scripts/install.ps1 -UseBasicParsing)); & $installer -SkipSetup -QiqiclawHome $qiqiclawHome -InstallDir $installDir\"";
+  "powershell -NoProfile -ExecutionPolicy Bypass -c \"$qiqiclawHome = Join-Path $env:USERPROFILE '.qiqiclaw'; $installDir = Join-Path $qiqiclawHome 'qiqiclaw'; $installer = [ScriptBlock]::Create((irm https://raw.githubusercontent.com/xzly111/qiqiclaw/main/scripts/install.ps1 -UseBasicParsing)); & $installer -SkipSetup -QiqiclawHome $qiqiclawHome -InstallDir $installDir\"";
 export const INSTALL_CMD =
   typeof window !== "undefined" &&
   window.electron?.process?.platform === "win32"

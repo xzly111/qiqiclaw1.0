@@ -16,7 +16,7 @@ vi.mock("../src/main/installer", () => ({
   QIQICLAW_HOME: TEST_HOME,
   QIQICLAW_PYTHON: "/usr/bin/python3",
   QIQICLAW_REPO: "/dev/null",
-  hermesCliArgs: () => ["/dev/null"],
+  qiqiclawCliArgs: () => ["/dev/null"],
   getEnhancedPath: () => process.env.PATH || "",
 }));
 

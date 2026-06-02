@@ -37,35 +37,35 @@ def _set_legacy_env(name: str, value: str) -> None:
 
 
 def get_qiqiclaw_home() -> Path:
-    """Return the QiQi Claw home directory (default: ~/.hermes).
+    """Return the QiQi Claw home directory (default: ~/.qiqiclaw).
 
-    Reads QIQICLAW_HOME and falls back to ~/.hermes.
+    Reads QIQICLAW_HOME and falls back to ~/.qiqiclaw.
     This is the single source of truth — all other copies should import this.
     """
     val = os.environ.get("QIQICLAW_HOME", "").strip()
     if val:
         return Path(val).expanduser()
 
-    return Path.home() / ".hermes"
+    return Path.home() / ".qiqiclaw"
 
 
 def get_default_qiqiclaw_root() -> Path:
     """Return the root QiQi Claw directory for profile-level operations.
 
-    In standard deployments this is ``~/.hermes``.
+    In standard deployments this is ``~/.qiqiclaw``.
 
     In Docker or custom deployments where ``QIQICLAW_HOME`` points outside
-    ``~/.hermes`` (e.g. ``/opt/data``), returns ``QIQICLAW_HOME`` directly
+    ``~/.qiqiclaw`` (e.g. ``/opt/data``), returns ``QIQICLAW_HOME`` directly
     — that IS the root.
 
     In profile mode where ``QIQICLAW_HOME`` is ``<root>/profiles/<name>``,
     returns ``<root>`` so that ``profile list`` can see all profiles.
-    Works both for standard (``~/.hermes/profiles/coder``) and Docker
+    Works both for standard (``~/.qiqiclaw/profiles/coder``) and Docker
     (``/opt/data/profiles/coder``) layouts.
 
     Import-safe — no dependencies beyond stdlib.
     """
-    native_home = Path.home() / ".hermes"
+    native_home = Path.home() / ".qiqiclaw"
 
     env_home = os.environ.get("QIQICLAW_HOME", "")
     if not env_home:
@@ -73,7 +73,7 @@ def get_default_qiqiclaw_root() -> Path:
     env_path = Path(env_home).expanduser()
     try:
         env_path.resolve().relative_to(native_home.resolve())
-        # QIQICLAW_HOME is under ~/.hermes (normal or profile mode)
+        # QIQICLAW_HOME is under ~/.qiqiclaw (normal or profile mode)
         return native_home
     except ValueError:
         pass
@@ -148,12 +148,12 @@ def display_qiqiclaw_home() -> str:
 
     Uses ``~/`` shorthand for readability::
 
-        default:  ``~/.hermes``
-        profile:  ``~/.hermes/profiles/coder``
+        default:  ``~/.qiqiclaw``
+        profile:  ``~/.qiqiclaw/profiles/coder``
         custom:   ``/opt/qiqiclaw-custom``
 
     Use this in **user-facing** print/log messages instead of hardcoding
-    ``~/.hermes``.  For code that needs a real ``Path``, use
+    ``~/.qiqiclaw``.  For code that needs a real ``Path``, use
     :func:`get_qiqiclaw_home` instead.
     """
     home = get_qiqiclaw_home()
@@ -344,7 +344,3 @@ OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
 OPENROUTER_MODELS_URL = f"{OPENROUTER_BASE_URL}/models"
 
 AI_GATEWAY_BASE_URL = "https://ai-gateway.vercel.sh/v1"
-
-
-# 向后兼容别名
-get_default_hermes_root = get_default_qiqiclaw_root

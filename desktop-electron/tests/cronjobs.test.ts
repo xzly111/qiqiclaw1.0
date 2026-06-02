@@ -17,7 +17,7 @@ vi.mock("child_process", () => ({
 }));
 
 vi.mock("../src/main/utils", () => ({
-  profileHome: () => "C:/hermes",
+  profileHome: () => "C:/qiqiclaw",
 }));
 
 vi.mock("../src/main/hermes", () => ({
@@ -27,13 +27,14 @@ vi.mock("../src/main/hermes", () => ({
 }));
 
 vi.mock("../src/main/installer", () => ({
-  QIQICLAW_HOME: "C:/hermes",
-  QIQICLAW_PYTHON: "C:/hermes/hermes-agent/venv/Scripts/pythonw.exe",
+  QIQICLAW_HOME: "C:/qiqiclaw",
+  QIQICLAW_REPO: "C:/qiqiclaw/qiqiclaw",
+  QIQICLAW_PYTHON: "C:/qiqiclaw/qiqiclaw/venv/Scripts/pythonw.exe",
   buildQiqiclawEnv: (extra: Record<string, string> = {}) => ({
-    QIQICLAW_HOME: "C:/hermes",
+    QIQICLAW_HOME: "C:/qiqiclaw",
     ...extra,
   }),
-  hermesCliArgs: (args: string[] = []) => [
+  qiqiclawCliArgs: (args: string[] = []) => [
     "-m",
     "qiqiclaw_cli.main",
     ...args,
@@ -71,7 +72,7 @@ describe("createCronJob", () => {
     expect(execFileSpy.mock.calls[0][1]).not.toContain("--");
     expect(execFileSpy.mock.calls[0][2]).toMatchObject({
       env: expect.objectContaining({
-        QIQICLAW_HOME: "C:/hermes",
+        QIQICLAW_HOME: "C:/qiqiclaw",
       }),
     });
   });

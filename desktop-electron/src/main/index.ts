@@ -40,8 +40,8 @@ import {
 } from "./installer";
 import { updaterLogger } from "./updater-log";
 import {
-  runHermesAuthLogin,
-  cancelHermesAuthLogin,
+  runQiqiclawAuthLogin,
+  cancelQiqiclawAuthLogin,
   detectDeviceCode,
 } from "./qiqiclaw-auth";
 import {
@@ -210,7 +210,7 @@ import {
   sshStartGateway,
   sshStopGateway,
   sshReadRemoteApiKey,
-  sshGetHermesVersion,
+  sshGetQiqiclawVersion,
   sshReadLogs,
   sshGetPlatformEnabled,
   sshSetPlatformEnabled,
@@ -449,12 +449,12 @@ function setupIPC(): void {
   // QiQiClaw engine info
   ipcMain.handle("get-hermes-version", async () => {
     const conn = getConnectionConfig();
-    if (conn.mode === "ssh" && conn.ssh) return sshGetHermesVersion(conn.ssh);
+    if (conn.mode === "ssh" && conn.ssh) return sshGetQiqiclawVersion(conn.ssh);
     return getHermesVersion();
   });
   ipcMain.handle("refresh-hermes-version", async () => {
     const conn = getConnectionConfig();
-    if (conn.mode === "ssh" && conn.ssh) return sshGetHermesVersion(conn.ssh);
+    if (conn.mode === "ssh" && conn.ssh) return sshGetQiqiclawVersion(conn.ssh);
     clearVersionCache();
     return getHermesVersion();
   });
@@ -511,10 +511,10 @@ function setupIPC(): void {
     // open the page and pre-copy the code so the user just pastes.
     let buffer = "";
     let deviceHandled = false;
-    return runHermesAuthLogin(
+    return runQiqiclawAuthLogin(
       provider,
       (chunk) => {
-        // The user can close the modal mid-flow before cancelHermesAuthLogin
+        // The user can close the modal mid-flow before cancelQiqiclawAuthLogin
         // tears down the subprocess; any send on a destroyed sender throws.
         if (event.sender.isDestroyed()) return;
         event.sender.send("oauth-login-progress", chunk);
@@ -534,7 +534,7 @@ function setupIPC(): void {
       profile,
     );
   });
-  ipcMain.handle("oauth-login-cancel", () => cancelHermesAuthLogin());
+  ipcMain.handle("oauth-login-cancel", () => cancelQiqiclawAuthLogin());
 
   // Configuration (profile-aware)
   ipcMain.handle("get-locale", () => getAppLocale());

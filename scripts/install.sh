@@ -28,8 +28,8 @@ BOLD='\033[1m'
 # Configuration
 REPO_URL_SSH="git@github.com:xzly111/qiqiclaw.git"
 REPO_URL_HTTPS="https://github.com/xzly111/qiqiclaw.git"
-# QiQiClaw keeps its data and managed checkout under ~/.hermes by default.
-QIQICLAW_HOME="${QIQICLAW_HOME:-$HOME/.hermes}"
+# QiQiClaw keeps its data and managed checkout under ~/.qiqiclaw by default.
+QIQICLAW_HOME="${QIQICLAW_HOME:-$HOME/.qiqiclaw}"
 # INSTALL_DIR is resolved AFTER arg parsing and OS detection so we can pick an
 # FHS-style layout for root installs.  Track whether the user gave us an
 # explicit directory — if so we never override it.
@@ -45,7 +45,7 @@ NODE_VERSION="22"
 
 # FHS-style root install layout (set by resolve_install_layout when applicable):
 #   code at /usr/local/lib/qiqiclaw, command at /usr/local/bin/qiqiclaw,
-#   data still at /root/.hermes (QIQICLAW_HOME).  Matches Claude Code / Codex CLI
+#   data still at /root/.qiqiclaw (QIQICLAW_HOME).  Matches Claude Code / Codex CLI
 #   and keeps Docker bind-mounted /root/ volumes lean.
 ROOT_FHS_LAYOUT=false
 
@@ -97,10 +97,10 @@ while [[ $# -gt 0 ]]; do
             echo "  --skip-setup   Skip interactive setup wizard"
             echo "  --branch NAME  Git branch to install (default: main)"
             echo "  --dir PATH     Installation directory"
-            echo "                   default (non-root):  ~/.hermes/hermes-agent"
+            echo "                   default (non-root):  ~/.qiqiclaw/qiqiclaw"
             echo "                   default (root, Linux): /usr/local/lib/qiqiclaw"
             echo "  --qiqiclaw-home PATH"
-            echo "                   Data directory (default: ~/.hermes, or \$QIQICLAW_HOME)"
+            echo "                   Data directory (default: ~/.qiqiclaw, or \$QIQICLAW_HOME)"
             echo "  -h, --help     Show this help"
             echo ""
             echo "Notes:"
@@ -108,9 +108,9 @@ while [[ $# -gt 0 ]]; do
             echo "  /usr/local/lib/qiqiclaw and links the command into"
             echo "  /usr/local/bin/qiqiclaw (FHS layout — matches Claude Code / Codex CLI)."
             echo "  Data, config, sessions, and logs still live in \$QIQICLAW_HOME"
-            echo "  (default /root/.hermes).  This keeps Docker bind-mounted volumes"
+            echo "  (default /root/.qiqiclaw).  This keeps Docker bind-mounted volumes"
             echo "  small and ensures the command is on PATH for all shells."
-            echo "  Existing installs at \$QIQICLAW_HOME/hermes-agent are preserved in-place."
+            echo "  Existing installs at \$QIQICLAW_HOME/qiqiclaw are preserved in-place."
             exit 0
             ;;
         *)
@@ -196,14 +196,14 @@ is_termux() {
 # symlink goes.  Called after detect_os so $OS/$DISTRO are known.
 #
 # Defaults:
-#   - Non-root, any OS:       INSTALL_DIR = $QIQICLAW_HOME/hermes-agent
+#   - Non-root, any OS:       INSTALL_DIR = $QIQICLAW_HOME/qiqiclaw
 #                             command link in $HOME/.local/bin
-#   - Termux (any uid):       INSTALL_DIR = $QIQICLAW_HOME/hermes-agent
+#   - Termux (any uid):       INSTALL_DIR = $QIQICLAW_HOME/qiqiclaw
 #                             command link in $PREFIX/bin (already on PATH)
 #   - Root on Linux (new):    INSTALL_DIR = /usr/local/lib/qiqiclaw
 #                             command link in /usr/local/bin
 #                             (unless a legacy install already exists at
-#                              $QIQICLAW_HOME/hermes-agent — then preserve it)
+#                              $QIQICLAW_HOME/qiqiclaw — then preserve it)
 #
 # Always no-op when the user set --dir or $QIQICLAW_INSTALL_DIR.
 resolve_install_layout() {
@@ -214,7 +214,7 @@ resolve_install_layout() {
 
     # Termux: package manager manages /data/data/..., keep code in QIQICLAW_HOME.
     if is_termux; then
-        INSTALL_DIR="$QIQICLAW_HOME/hermes-agent"
+        INSTALL_DIR="$QIQICLAW_HOME/qiqiclaw"
         return 0
     fi
 
@@ -222,8 +222,8 @@ resolve_install_layout() {
     # macOS root installs keep the legacy layout because /usr/local/ on macOS
     # is Homebrew territory and we don't want to fight that.
     if [ "$OS" = "linux" ] && [ "$(id -u)" -eq 0 ]; then
-        if [ -d "$QIQICLAW_HOME/hermes-agent/.git" ]; then
-            INSTALL_DIR="$QIQICLAW_HOME/hermes-agent"
+        if [ -d "$QIQICLAW_HOME/qiqiclaw/.git" ]; then
+            INSTALL_DIR="$QIQICLAW_HOME/qiqiclaw"
             log_info "Existing install detected at $INSTALL_DIR — keeping legacy layout"
             log_info "  (new root installs use /usr/local/lib/qiqiclaw)"
             return 0
@@ -238,7 +238,7 @@ resolve_install_layout() {
     fi
 
     # Default: non-root, non-Termux → legacy user-scoped layout.
-    INSTALL_DIR="$QIQICLAW_HOME/hermes-agent"
+    INSTALL_DIR="$QIQICLAW_HOME/qiqiclaw"
 }
 
 get_command_link_dir() {
@@ -1033,7 +1033,7 @@ setup_path() {
 
     # Link the project launcher, not the Python console-script entry point.
     # The launcher re-enters the managed venv and sets the desktop-compatible
-    # .hermes data home before importing qiqiclaw_cli.main.
+    # .qiqiclaw data home before importing qiqiclaw_cli.main.
     if [ ! -x "$QIQICLAW_BIN" ]; then
         log_warn "qiqiclaw launcher not found at $QIQICLAW_BIN"
         log_info "This usually means the repository checkout did not complete successfully."

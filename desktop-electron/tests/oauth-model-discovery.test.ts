@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
  * Coverage for OAuth/subscription-provider model discovery.
  *
  * These providers have no static-key `/v1/models` endpoint, so the
- * desktop asks hermes-agent's `provider_model_ids` via a short Python
+ * desktop asks QiQiClaw's `provider_model_ids` via a short Python
  * call. When that's unavailable it falls back to a curated list mirrored
  * from the agent. Both paths are exercised here with a mocked
  * `child_process.execFile`.
@@ -38,11 +38,11 @@ vi.mock("child_process", () => ({
 vi.mock("../src/main/installer", () => ({
   expectedEnvKeyForModel: () => "",
   QIQICLAW_PYTHON: "/usr/bin/python3",
-  QIQICLAW_REPO: "/tmp/hermes-repo",
-  QIQICLAW_HOME: "/tmp/hermes-home",
+  QIQICLAW_REPO: "/tmp/qiqiclaw-repo",
+  QIQICLAW_HOME: "/tmp/qiqiclaw-home",
   getEnhancedPath: () => process.env.PATH || "",
   buildQiqiclawEnv: (extra: Record<string, string> = {}) => ({
-    QIQICLAW_HOME: "/tmp/hermes-home",
+    QIQICLAW_HOME: "/tmp/qiqiclaw-home",
     ...extra,
   }),
 }));

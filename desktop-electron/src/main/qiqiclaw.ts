@@ -16,7 +16,7 @@ import {
   QIQICLAW_REPO,
   QIQICLAW_PYTHON,
   buildQiqiclawEnv,
-  hermesCliArgs,
+  qiqiclawCliArgs,
 } from "./installer";
 import {
   getApiServerKey,
@@ -160,7 +160,7 @@ export async function ensureSshTunnelIfNeeded(): Promise<void> {
  * Together, Fireworks, Cerebras, Mistral) — which are defined in
  * `src/renderer/src/constants.ts:LOCAL_PRESETS` with their own
  * `baseUrl` + `envKey` — slipped past this branch and tripped an
- * upstream hermes-agent fallback that misroutes the request to
+ * upstream fallback that misroutes the request to
  * OpenAI's API while still sending the user's provider key, producing
  * a 401 like *"Incorrect API key provided: sk-… You can find your
  * API key at https://platform.openai.com/account/api-keys."*
@@ -442,7 +442,7 @@ function sendMessageViaApi(
   if (ctxSystem) messages.unshift(ctxSystem);
 
   const body = JSON.stringify({
-    model: mc.model || "hermes-agent",
+    model: mc.model || "deepseek-chat",
     messages,
     stream: true,
     ...(_resumeSessionId ? { session_id: _resumeSessionId } : {}),
@@ -538,7 +538,7 @@ function sendMessageViaApi(
   function probeRealError(): void {
     // When streaming returns empty, make a non-streaming request to surface the real error
     const probeBody = JSON.stringify({
-      model: mc.model || "hermes-agent",
+      model: mc.model || "deepseek-chat",
       messages: [{ role: "user", content: userContent }],
       stream: false,
     });
@@ -834,7 +834,7 @@ function sendMessageViaCli(
   const mc = getModelConfig(profile);
   const profileEnv = readEnv(profile);
 
-  const args = hermesCliArgs();
+  const args = qiqiclawCliArgs();
   if (profile && profile !== "default") {
     args.push("-p", profile);
   }
@@ -1159,7 +1159,7 @@ export function startGateway(profile?: string): boolean {
   // remote/SSH mode — the user is pointing at an off-machine server.
   // Callers should already gate, but several IPC handlers historically
   // forgot to (issue #266), and reaching `spawn(QIQICLAW_PYTHON, …)` when
-  // there's no local hermes-agent install produces an uncaught ENOENT
+  // there's no local QiQiClaw install produces an uncaught ENOENT
   // that pops a generic error dialog.  Refuse cleanly here.
   if (isRemoteMode()) {
     console.warn(
@@ -1215,7 +1215,7 @@ export function startGateway(profile?: string): boolean {
 
   gatewayProcess = spawn(
     QIQICLAW_PYTHON,
-    hermesCliArgs(["gateway", "--accept-hooks", "run"]),
+    qiqiclawCliArgs(["gateway", "--accept-hooks", "run"]),
     {
       cwd: QIQICLAW_REPO,
       env: gatewayEnv,
@@ -1274,8 +1274,8 @@ function parsePidFromFile(pidFile: string): number | null {
 /**
  * Returns candidate gateway.pid paths to check. The hermes CLI writes the
  * PID file into the active profile's home directory when a named profile is
- * in use (e.g. ~/.hermes/profiles/fatha/gateway.pid), falling back to
- * ~/.hermes/gateway.pid for the default profile. We check both so that
+ * in use (e.g. ~/.qiqiclaw/profiles/fatha/gateway.pid), falling back to
+ * ~/.qiqiclaw/gateway.pid for the default profile. We check both so that
  * isGatewayRunning() works regardless of which profile is active.
  */
 function gatewayPidPaths(): string[] {
@@ -1455,7 +1455,7 @@ export function restartInstalledGateway(profile?: string): Promise<boolean> {
     return Promise.resolve(false);
   }
 
-  const args = hermesCliArgs();
+  const args = qiqiclawCliArgs();
   if (profile && profile !== "default") {
     args.push("-p", profile);
   }

@@ -7,7 +7,7 @@ from unittest.mock import patch
 import pytest
 
 import qiqiclaw_constants
-from qiqiclaw_constants import get_default_hermes_root, get_qiqiclaw_home, is_container
+from qiqiclaw_constants import get_default_qiqiclaw_root, get_qiqiclaw_home, is_container
 
 
 class TestGetQiqiclawHome:
@@ -16,7 +16,7 @@ class TestGetQiqiclawHome:
     def test_defaults_to_qiqiclaw_home_under_user_home(self, tmp_path, monkeypatch):
         monkeypatch.delenv("QIQICLAW_HOME", raising=False)
         monkeypatch.setattr(Path, "home", lambda: tmp_path)
-        assert get_qiqiclaw_home() == tmp_path / ".hermes"
+        assert get_qiqiclaw_home() == tmp_path / ".qiqiclaw"
 
     def test_qiqiclaw_home_env_wins(self, tmp_path, monkeypatch):
         custom = tmp_path / "custom"
@@ -28,17 +28,17 @@ class TestGetQiqiclawHome:
         monkeypatch.delenv("QIQICLAW_HOME", raising=False)
         monkeypatch.setenv("HERMES_HOME", str(ignored))
         monkeypatch.setattr(Path, "home", lambda: tmp_path)
-        assert get_qiqiclaw_home() == tmp_path / ".hermes"
+        assert get_qiqiclaw_home() == tmp_path / ".qiqiclaw"
 
 
 class TestGetDefaultHermesRoot:
-    """Tests for get_default_hermes_root() — Docker/custom deployment awareness."""
+    """Tests for get_default_qiqiclaw_root() — Docker/custom deployment awareness."""
 
     def test_no_qiqiclaw_home_returns_native(self, tmp_path, monkeypatch):
-        """When QIQICLAW_HOME is not set, returns ~/.hermes."""
+        """When QIQICLAW_HOME is not set, returns ~/.qiqiclaw."""
         monkeypatch.delenv("QIQICLAW_HOME", raising=False)
         monkeypatch.setattr(Path, "home", lambda: tmp_path)
-        assert get_default_hermes_root() == tmp_path / ".hermes"
+        assert get_default_qiqiclaw_root() == tmp_path / ".qiqiclaw"
 
     def test_qiqiclaw_home_is_native(self, tmp_path, monkeypatch):
         """When QIQICLAW_HOME = ~/.qiqiclaw, returns ~/.qiqiclaw."""
@@ -46,7 +46,7 @@ class TestGetDefaultHermesRoot:
         native.mkdir()
         monkeypatch.setattr(Path, "home", lambda: tmp_path)
         monkeypatch.setenv("QIQICLAW_HOME", str(native))
-        assert get_default_hermes_root() == native
+        assert get_default_qiqiclaw_root() == native
 
     def test_qiqiclaw_home_is_profile(self, tmp_path, monkeypatch):
         """When QIQICLAW_HOME is a profile under ~/.qiqiclaw, returns ~/.qiqiclaw."""
@@ -55,7 +55,7 @@ class TestGetDefaultHermesRoot:
         profile.mkdir(parents=True)
         monkeypatch.setattr(Path, "home", lambda: tmp_path)
         monkeypatch.setenv("QIQICLAW_HOME", str(profile))
-        assert get_default_hermes_root() == native
+        assert get_default_qiqiclaw_root() == native
 
     def test_qiqiclaw_home_is_docker(self, tmp_path, monkeypatch):
         """When QIQICLAW_HOME points outside ~/.qiqiclaw (Docker), returns QIQICLAW_HOME."""
@@ -63,7 +63,7 @@ class TestGetDefaultHermesRoot:
         docker_home.mkdir(parents=True)
         monkeypatch.setattr(Path, "home", lambda: tmp_path)
         monkeypatch.setenv("QIQICLAW_HOME", str(docker_home))
-        assert get_default_hermes_root() == docker_home
+        assert get_default_qiqiclaw_root() == docker_home
 
     def test_qiqiclaw_home_is_custom_path(self, tmp_path, monkeypatch):
         """Any QIQICLAW_HOME outside ~/.qiqiclaw is treated as the root."""
@@ -71,7 +71,7 @@ class TestGetDefaultHermesRoot:
         custom.mkdir()
         monkeypatch.setattr(Path, "home", lambda: tmp_path)
         monkeypatch.setenv("QIQICLAW_HOME", str(custom))
-        assert get_default_hermes_root() == custom
+        assert get_default_qiqiclaw_root() == custom
 
     def test_docker_profile_active(self, tmp_path, monkeypatch):
         """When a Docker profile is active (QIQICLAW_HOME=<root>/profiles/<name>),
@@ -81,7 +81,7 @@ class TestGetDefaultHermesRoot:
         profile.mkdir(parents=True)
         monkeypatch.setattr(Path, "home", lambda: tmp_path)
         monkeypatch.setenv("QIQICLAW_HOME", str(profile))
-        assert get_default_hermes_root() == docker_root
+        assert get_default_qiqiclaw_root() == docker_root
 
 
 class TestIsContainer:

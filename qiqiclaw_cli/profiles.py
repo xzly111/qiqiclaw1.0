@@ -114,7 +114,7 @@ _DEFAULT_EXPORT_EXCLUDE_ROOT = frozenset({
     ".env",                 # API keys (dotenv)
     "auth.lock", "active_profile", ".update_check",
     "errors.log",
-    ".hermes_history",
+    ".qiqiclaw_history",
     # Caches (regenerated on use)
     "image_cache", "audio_cache", "document_cache",
     "browser_screenshots", "checkpoints",
@@ -161,8 +161,8 @@ def _get_default_qiqiclaw_home() -> Path:
     In Docker/custom deployments where QIQICLAW_HOME is outside ``~/.qiqiclaw``
     (e.g. ``/opt/data``), returns QIQICLAW_HOME directly.
     """
-    from qiqiclaw_constants import get_default_hermes_root
-    return get_default_hermes_root()
+    from qiqiclaw_constants import get_default_qiqiclaw_root
+    return get_default_qiqiclaw_root()
 
 
 def _get_active_profile_path() -> Path:

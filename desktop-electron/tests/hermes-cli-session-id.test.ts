@@ -139,7 +139,7 @@ vi.mock("../src/main/installer", () => ({
     QIQICLAW_HOME: TEST_HOME,
     ...extra,
   }),
-  hermesCliArgs: (extra?: string[]) => ["/dev/null", ...(extra || [])],
+  qiqiclawCliArgs: (extra?: string[]) => ["/dev/null", ...(extra || [])],
   getEnhancedPath: () => process.env.PATH || "",
 }));
 

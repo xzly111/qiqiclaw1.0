@@ -12,7 +12,7 @@ import {
   QIQICLAW_PYTHON,
   QIQICLAW_REPO,
   buildQiqiclawEnv,
-  hermesCliArgs,
+  qiqiclawCliArgs,
 } from "./installer";
 import { isValidNamedProfileName, profileHome } from "./utils";
 import { HIDDEN_SUBPROCESS_OPTIONS } from "./process-options";
@@ -184,7 +184,7 @@ export function searchSkills(query: string): SkillSearchResult[] {
   try {
     const output = execFileSync(
       QIQICLAW_PYTHON,
-      hermesCliArgs(["skills", "browse", "--query", query, "--json"]),
+      qiqiclawCliArgs(["skills", "browse", "--query", query, "--json"]),
       {
         cwd: QIQICLAW_REPO,
         env: buildQiqiclawEnv(),
@@ -339,7 +339,7 @@ export function installSkill(
   profile?: string,
 ): SkillCliResult {
   try {
-    const args = hermesCliArgs(["skills", "install", identifier, "--yes"]);
+    const args = qiqiclawCliArgs(["skills", "install", identifier, "--yes"]);
     if (profile && profile !== "default") {
       args.splice(process.platform === "win32" ? 2 : 1, 0, "-p", profile);
     }
@@ -367,7 +367,7 @@ export function installSkill(
 
 export function uninstallSkill(name: string, profile?: string): SkillCliResult {
   try {
-    const args = hermesCliArgs(["skills", "uninstall", name]);
+    const args = qiqiclawCliArgs(["skills", "uninstall", name]);
     if (profile && profile !== "default") {
       args.splice(process.platform === "win32" ? 2 : 1, 0, "-p", profile);
     }

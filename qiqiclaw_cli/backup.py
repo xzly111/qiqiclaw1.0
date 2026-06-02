@@ -21,7 +21,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from qiqiclaw_constants import get_default_hermes_root, get_qiqiclaw_home, display_qiqiclaw_home
+from qiqiclaw_constants import get_default_qiqiclaw_root, get_qiqiclaw_home, display_qiqiclaw_home
 
 logger = logging.getLogger(__name__)
 
@@ -125,7 +125,7 @@ def _format_size(nbytes: int) -> str:
 
 def run_backup(args) -> None:
     """Create a zip backup of the QiQi claw home directory."""
-    hermes_root = get_default_hermes_root()
+    hermes_root = get_default_qiqiclaw_root()
 
     if not hermes_root.is_dir():
         print(f"错误：未找到 QiQi claw 主目录 {hermes_root}")
@@ -314,7 +314,7 @@ def run_import(args) -> None:
         print(f"错误：不是有效的 zip 文件：{zip_path}")
         sys.exit(1)
 
-    hermes_root = get_default_hermes_root()
+    hermes_root = get_default_qiqiclaw_root()
 
     with zipfile.ZipFile(zip_path, "r") as zf:
         # Validate
@@ -827,7 +827,7 @@ def create_pre_update_backup(
     found or the backup could not be created.  Never raises — the caller
     (``qiqiclaw update``) should continue even if the backup fails.
     """
-    hermes_root = qiqiclaw_home or get_default_hermes_root()
+    hermes_root = qiqiclaw_home or get_default_qiqiclaw_root()
     if not hermes_root.is_dir():
         return None
 
@@ -903,7 +903,7 @@ def create_pre_migration_backup(
     to back up (fresh install) or the write failed.  Never raises — the
     caller decides whether to abort or proceed.
     """
-    hermes_root = qiqiclaw_home or get_default_hermes_root()
+    hermes_root = qiqiclaw_home or get_default_qiqiclaw_root()
     if not hermes_root.is_dir():
         return None
 

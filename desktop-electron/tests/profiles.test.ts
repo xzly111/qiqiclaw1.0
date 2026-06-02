@@ -21,7 +21,7 @@ vi.mock("../src/main/installer", () => ({
   QIQICLAW_HOME: TEST_HOME,
   QIQICLAW_PYTHON: "/usr/bin/python3",
   QIQICLAW_SCRIPT: "/dev/null",
-  hermesCliArgs: (args: string[] = []) => ["/dev/null", ...args],
+  qiqiclawCliArgs: (args: string[] = []) => ["/dev/null", ...args],
   getEnhancedPath: () => process.env.PATH || "",
 }));
 
@@ -115,7 +115,7 @@ describe("listProfiles", () => {
     expect(profiles.find((p) => p.name === "UpperCase")).toBeUndefined();
   });
 
-  it("returns the default profile even when ~/.hermes/profiles/ is empty", async () => {
+  it("returns the default profile even when ~/.qiqiclaw/profiles/ is empty", async () => {
     const profiles = await listProfiles();
     expect(profiles.find((p) => p.isDefault)).toBeDefined();
   });

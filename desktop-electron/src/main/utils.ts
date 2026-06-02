@@ -48,8 +48,8 @@ export function normalizeProfileName(profile?: unknown): string | undefined {
 
 /**
  * Resolve the home directory for a given profile.
- * 'default' or undefined maps to ~/.hermes; named profiles
- * live under ~/.hermes/profiles/<name>.
+ * 'default' or undefined maps to ~/.qiqiclaw; named profiles
+ * live under ~/.qiqiclaw/profiles/<name>.
  */
 export function profileHome(profile?: unknown): string {
   const normalized = normalizeProfileName(profile);
@@ -157,7 +157,7 @@ export function pidIsAliveAs(
 }
 
 /**
- * Read the active profile name from ~/.hermes/active_profile. Returns "default"
+ * Read the active profile name from ~/.qiqiclaw/active_profile. Returns "default"
  * when the file is missing, empty, or unreadable. Shared sync helper used by
  * installer.ts and config.ts; profiles.ts's async wrapper delegates here.
  */
@@ -174,8 +174,8 @@ export function getActiveProfileNameSync(): string {
 
 /**
  * Resolve the session database for the currently active profile. The
- * default profile uses ~/.hermes/state.db; named profiles use
- * ~/.hermes/profiles/<name>/state.db. The desktop's Sessions feature
+ * default profile uses ~/.qiqiclaw/state.db; named profiles use
+ * ~/.qiqiclaw/profiles/<name>/state.db. The desktop's Sessions feature
  * used to read the root state.db unconditionally, so named-profile users
  * saw an empty or wrong session list (issue #311).
  */
@@ -193,7 +193,7 @@ export function escapeRegex(str: string): string {
 
 /**
  * Write a file, creating parent directories if they don't exist.
- * Prevents ENOENT crashes when ~/.hermes has been deleted or doesn't exist yet.
+ * Prevents ENOENT crashes when ~/.qiqiclaw has been deleted or doesn't exist yet.
  */
 export function safeWriteFile(filePath: string, content: string): void {
   const dir = dirname(filePath);

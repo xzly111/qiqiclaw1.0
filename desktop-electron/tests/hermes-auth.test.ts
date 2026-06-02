@@ -2,13 +2,13 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { EventEmitter } from "events";
 
 /**
- * Coverage for the in-app OAuth login feature (`src/main/hermes-auth.ts`):
+ * Coverage for the in-app OAuth login feature (`src/main/qiqiclaw-auth.ts`):
  *
  *   - provider allowlist (`isOAuthLoginProvider`)
- *   - `runHermesAuthLogin` spawns `hermes auth add <provider> --type
+ *   - `runQiqiclawAuthLogin` spawns `qiqiclaw auth add <provider> --type
  *     oauth`, streams output, and maps exit code → success/failure
  *   - the single-flight guard rejects a second concurrent login
- *   - `cancelHermesAuthLogin` kills the in-flight subprocess
+ *   - `cancelQiqiclawAuthLogin` kills the in-flight subprocess
  */
 
 interface FakeProc extends EventEmitter {
@@ -36,14 +36,14 @@ const { spawnSpy, fakeProcs } = vi.hoisted(() => {
 
 vi.mock("../src/main/installer", () => ({
   QIQICLAW_PYTHON: "/usr/bin/python3",
-  QIQICLAW_REPO: "/tmp/hermes-repo",
-  QIQICLAW_HOME: "/tmp/hermes-home",
+  QIQICLAW_REPO: "/tmp/qiqiclaw-repo",
+  QIQICLAW_HOME: "/tmp/qiqiclaw-home",
   buildQiqiclawEnv: (extra: Record<string, string> = {}) => ({
-    QIQICLAW_HOME: "/tmp/hermes-home",
+    QIQICLAW_HOME: "/tmp/qiqiclaw-home",
     PATH: process.env.PATH || "",
     ...extra,
   }),
-  hermesCliArgs: (args: string[]) => args,
+  qiqiclawCliArgs: (args: string[]) => args,
   getEnhancedPath: () => process.env.PATH || "",
 }));
 
@@ -55,7 +55,7 @@ vi.mock("../src/main/utils", () => ({
   stripAnsi: (s: string) => s,
 }));
 
-// hermes-auth.ts only consumes `spawn` from child_process, so a minimal
+// qiqiclaw-auth.ts only consumes `spawn` from child_process, so a minimal
 // replacement is enough. Both the named export and a `default` are
 // provided so the CJS↔ESM interop layer is satisfied.
 vi.mock("child_process", () => ({
@@ -64,12 +64,12 @@ vi.mock("child_process", () => ({
 }));
 
 import {
-  runHermesAuthLogin,
-  cancelHermesAuthLogin,
+  runQiqiclawAuthLogin,
+  cancelQiqiclawAuthLogin,
   isOAuthLoginProvider,
   detectDeviceCode,
   OAUTH_LOGIN_PROVIDERS,
-} from "../src/main/hermes-auth";
+} from "../src/main/qiqiclaw-auth";
 
 function lastProc(): FakeProc {
   return fakeProcs[fakeProcs.length - 1];
@@ -159,14 +159,14 @@ describe("isOAuthLoginProvider", () => {
   });
 });
 
-describe("runHermesAuthLogin", () => {
+describe("runQiqiclawAuthLogin", () => {
   beforeEach(() => {
     spawnSpy.mockClear();
     fakeProcs.length = 0;
   });
 
   it("refuses an unsupported provider without spawning", async () => {
-    const result = await runHermesAuthLogin("openrouter", () => {});
+    const result = await runQiqiclawAuthLogin("openrouter", () => {});
     expect(result.success).toBe(false);
     expect(result.error).toMatch(/unsupported/i);
     expect(spawnSpy).not.toHaveBeenCalled();
@@ -174,7 +174,7 @@ describe("runHermesAuthLogin", () => {
 
   it("spawns `auth add <provider> --type oauth` and streams output", async () => {
     const chunks: string[] = [];
-    const promise = runHermesAuthLogin("google-gemini-cli", (c) =>
+    const promise = runQiqiclawAuthLogin("google-gemini-cli", (c) =>
       chunks.push(c),
     );
 
@@ -200,7 +200,7 @@ describe("runHermesAuthLogin", () => {
   });
 
   it("passes the profile flag when a named profile is given", async () => {
-    const promise = runHermesAuthLogin("xai-oauth", () => {}, "work");
+    const promise = runQiqiclawAuthLogin("xai-oauth", () => {}, "work");
     const args = spawnSpy.mock.calls[0][1] as string[];
     expect(args).toEqual([
       "-p",
@@ -216,7 +216,7 @@ describe("runHermesAuthLogin", () => {
   });
 
   it("reports failure on a non-zero exit code", async () => {
-    const promise = runHermesAuthLogin("qwen-oauth", () => {});
+    const promise = runQiqiclawAuthLogin("qwen-oauth", () => {});
     lastProc().emit("close", 1, null);
     const result = await promise;
     expect(result.success).toBe(false);
@@ -224,7 +224,7 @@ describe("runHermesAuthLogin", () => {
   });
 
   it("reports cancellation when the process is killed by signal", async () => {
-    const promise = runHermesAuthLogin("minimax-oauth", () => {});
+    const promise = runQiqiclawAuthLogin("minimax-oauth", () => {});
     lastProc().emit("close", null, "SIGTERM");
     const result = await promise;
     expect(result.success).toBe(false);
@@ -232,8 +232,8 @@ describe("runHermesAuthLogin", () => {
   });
 
   it("rejects a second concurrent login while one is in flight", async () => {
-    const first = runHermesAuthLogin("openai-codex", () => {});
-    const second = await runHermesAuthLogin("xai-oauth", () => {});
+    const first = runQiqiclawAuthLogin("openai-codex", () => {});
+    const second = await runQiqiclawAuthLogin("xai-oauth", () => {});
     expect(second.success).toBe(false);
     expect(second.error).toMatch(/already in progress/i);
     // Only the first login spawned a process.
@@ -243,27 +243,27 @@ describe("runHermesAuthLogin", () => {
   });
 });
 
-describe("cancelHermesAuthLogin", () => {
+describe("cancelQiqiclawAuthLogin", () => {
   beforeEach(() => {
     spawnSpy.mockClear();
     fakeProcs.length = 0;
   });
 
   it("returns false when no login is running", () => {
-    expect(cancelHermesAuthLogin()).toBe(false);
+    expect(cancelQiqiclawAuthLogin()).toBe(false);
   });
 
   it("kills the in-flight subprocess and returns true", async () => {
-    const promise = runHermesAuthLogin("openai-codex", () => {});
+    const promise = runQiqiclawAuthLogin("openai-codex", () => {});
     const proc = lastProc();
 
-    expect(cancelHermesAuthLogin()).toBe(true);
+    expect(cancelQiqiclawAuthLogin()).toBe(true);
     expect(proc.kill).toHaveBeenCalled();
 
     // Real kill would fire a close with a signal; emulate so the
     // promise settles and the single-flight slot is released.
     proc.emit("close", null, "SIGTERM");
     await promise;
-    expect(cancelHermesAuthLogin()).toBe(false);
+    expect(cancelQiqiclawAuthLogin()).toBe(false);
   });
 });

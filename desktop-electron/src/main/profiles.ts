@@ -5,8 +5,9 @@ import { existsSync } from "fs";
 import {
   QIQICLAW_HOME,
   QIQICLAW_PYTHON,
+  QIQICLAW_REPO,
   buildQiqiclawEnv,
-  hermesCliArgs,
+  qiqiclawCliArgs,
 } from "./installer";
 import {
   getActiveProfileNameSync,
@@ -141,7 +142,7 @@ export async function listProfiles(): Promise<ProfileInfo[]> {
     gatewayRunning: defaultGw,
   });
 
-  // Named profiles under ~/.hermes/profiles/
+  // Named profiles under QIQICLAW_HOME/profiles/
   if (existsSync(PROFILES_DIR)) {
     try {
       const dirs = await fs.readdir(PROFILES_DIR);
@@ -154,7 +155,7 @@ export async function listProfiles(): Promise<ProfileInfo[]> {
         const stat = await fs.stat(profilePath);
         if (!stat.isDirectory()) return null;
 
-        // Any subdirectory of ~/.hermes/profiles/ is treated as a profile.
+        // Any subdirectory of QIQICLAW_HOME/profiles/ is treated as a profile.
         // We deliberately do NOT require config.yaml or .env to exist —
         // a freshly created profile may have neither yet, and filtering on
         // them silently hides it from the UI (issue #19).
@@ -208,8 +209,8 @@ export function createProfile(
     const args = clone
       ? ["profile", "create", name, "--clone"]
       : ["profile", "create", name];
-    execFileSync(QIQICLAW_PYTHON, hermesCliArgs(args), {
-      cwd: join(QIQICLAW_HOME, "hermes-agent"),
+    execFileSync(QIQICLAW_PYTHON, qiqiclawCliArgs(args), {
+      cwd: QIQICLAW_REPO,
       env: buildQiqiclawEnv(),
       stdio: "pipe",
       timeout: 15000,
@@ -236,9 +237,9 @@ export function deleteProfile(name: string): {
   try {
     execFileSync(
       QIQICLAW_PYTHON,
-      hermesCliArgs(["profile", "delete", name, "--yes"]),
+      qiqiclawCliArgs(["profile", "delete", name, "--yes"]),
       {
-        cwd: join(QIQICLAW_HOME, "hermes-agent"),
+        cwd: QIQICLAW_REPO,
         env: buildQiqiclawEnv(),
         stdio: "pipe",
         timeout: 15000,
@@ -259,8 +260,8 @@ export function setActiveProfile(name: string): void {
   }
 
   try {
-    execFileSync(QIQICLAW_PYTHON, hermesCliArgs(["profile", "use", name]), {
-      cwd: join(QIQICLAW_HOME, "hermes-agent"),
+    execFileSync(QIQICLAW_PYTHON, qiqiclawCliArgs(["profile", "use", name]), {
+      cwd: QIQICLAW_REPO,
       env: buildQiqiclawEnv(),
       stdio: "pipe",
       timeout: 10000,

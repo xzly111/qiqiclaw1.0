@@ -115,7 +115,7 @@ PROJECT_ROOT = ensure_project_root_on_syspath()
 # We intercept --profile/-p from sys.argv here and set the env var so that
 # every subsequent ``os.getenv("QIQICLAW_HOME", ...)`` resolves correctly.
 # The flag is stripped from sys.argv so argparse never sees it.
-# Falls back to ~/.hermes/active_profile for sticky default.
+# Falls back to ~/.qiqiclaw/active_profile for sticky default.
 # ---------------------------------------------------------------------------
 def _apply_profile_override() -> None:
     """Pre-parse --profile/-p and set QIQICLAW_HOME before module imports."""
@@ -143,9 +143,9 @@ def _apply_profile_override() -> None:
     # 2. If no flag, check active_profile in the qiqiclaw root
     if profile_name is None:
         try:
-            from qiqiclaw_constants import get_default_hermes_root
+            from qiqiclaw_constants import get_default_qiqiclaw_root
 
-            active_path = get_default_hermes_root() / "active_profile"
+            active_path = get_default_qiqiclaw_root() / "active_profile"
             if active_path.exists():
                 name = active_path.read_text().strip()
                 if name and name != "default":
@@ -186,7 +186,7 @@ def _apply_profile_override() -> None:
 
 _apply_profile_override()
 
-# Load .env from ~/.hermes/.env first, then project root as dev fallback.
+# Load .env from ~/.qiqiclaw/.env first, then project root as dev fallback.
 # User-managed env files should override stale shell exports on restart.
 from qiqiclaw_cli.config import get_qiqiclaw_home
 from qiqiclaw_cli.env_loader import load_qiqiclaw_dotenv
@@ -1079,7 +1079,7 @@ def _ensure_tui_node() -> None:
 
     qiqiclaw_home = (
         os.environ.get("QIQICLAW_HOME")
-        or str(Path.home() / ".hermes")
+        or str(Path.home() / ".qiqiclaw")
     )
     try:
         # Helper writes logs to stderr; we ask bash to print `command -v node`
@@ -1445,7 +1445,7 @@ def cmd_chat(args):
         os.environ["QIQICLAW_YOLO_MODE"] = "1"
 
     # --ignore-user-config: make load_cli_config() / load_config() skip the
-    # user's ~/.hermes/config.yaml and return built-in defaults. Set BEFORE
+    # user's ~/.qiqiclaw/config.yaml and return built-in defaults. Set BEFORE
     # importing cli (which runs `CLI_CONFIG = load_cli_config()` at module
     # import time). Credentials in .env are still loaded — this flag only
     # ignores behavioral/config settings.
@@ -2029,7 +2029,7 @@ def select_provider_and_model(args=None):
 
     # ── Post-switch cleanup: clear stale OPENAI_BASE_URL ──────────────
     # When the user switches to a named provider (anything except "custom"),
-    # a leftover OPENAI_BASE_URL in ~/.hermes/.env can poison auxiliary
+    # a leftover OPENAI_BASE_URL in ~/.qiqiclaw/.env can poison auxiliary
     # clients that use provider:auto. Clear it proactively.  (#5161)
     if selected_provider not in (
         "custom",
@@ -2040,7 +2040,7 @@ def select_provider_and_model(args=None):
 
 
 def _clear_stale_openai_base_url():
-    """Remove OPENAI_BASE_URL from ~/.hermes/.env if the active provider is not 'custom'.
+    """Remove OPENAI_BASE_URL from ~/.qiqiclaw/.env if the active provider is not 'custom'.
 
     After a provider switch, a leftover OPENAI_BASE_URL causes auxiliary
     clients (compression, vision, delegation) with provider:auto to route
@@ -2916,7 +2916,7 @@ def _model_flow_google_gemini_cli(_config, current_model=""):
       2. If creds missing, run PKCE browser OAuth via agent.google_oauth.
       3. Resolve project context (env -> config -> auto-discover -> free tier).
       4. Prompt user to pick a model.
-      5. Save to ~/.hermes/config.yaml.
+      5. Save to ~/.qiqiclaw/config.yaml.
     """
     from qiqiclaw_cli.auth import (
         DEFAULT_GEMINI_CLOUDCODE_BASE_URL,
@@ -6286,9 +6286,9 @@ def _invalidate_update_cache():
     """
     homes = []
     # Default profile home (Docker-aware — uses /opt/data in Docker)
-    from qiqiclaw_constants import get_default_hermes_root
+    from qiqiclaw_constants import get_default_qiqiclaw_root
 
-    default_home = get_default_hermes_root()
+    default_home = get_default_qiqiclaw_root()
     homes.append(default_home)
     # Named profiles under <root>/profiles/
     profiles_root = default_home / "profiles"
@@ -6426,7 +6426,7 @@ class _UpdateOutputStream:
     Wraps the process's original stdout/stderr so that:
 
     * Every write is also mirrored to an append-only log file
-      (``~/.hermes/logs/update.log``) that users can inspect after the
+      (``~/.qiqiclaw/logs/update.log``) that users can inspect after the
       terminal disconnects.
     * Writes to the original stream that fail with ``BrokenPipeError`` /
       ``OSError`` / ``ValueError`` (closed file) no longer cascade into
@@ -6508,7 +6508,7 @@ def _install_hangup_protection(gateway_mode: bool = False):
        across ``exec()``, so pip and git subprocesses also stop dying on
        hangup.
     2. ``sys.stdout`` / ``sys.stderr`` are wrapped to mirror output to
-       ``~/.hermes/logs/update.log`` and to silently absorb
+       ``~/.qiqiclaw/logs/update.log`` and to silently absorb
        ``BrokenPipeError`` when the terminal vanishes.
 
     ``SIGINT`` (Ctrl-C) and ``SIGTERM`` (systemd shutdown) are
@@ -6798,7 +6798,7 @@ def _run_pre_update_backup(args) -> None:
         size_bytes /= 1024
         size_str = f"{size_bytes:.1f} {unit}"
 
-    # Render path using display_qiqiclaw_home so the user sees ~/.hermes/...
+    # Render path using display_qiqiclaw_home so the user sees ~/.qiqiclaw/...
     try:
         from qiqiclaw_constants import get_qiqiclaw_home, display_qiqiclaw_home
         home = get_qiqiclaw_home()
@@ -7888,7 +7888,7 @@ def cmd_profile(args):
         try:
             set_active_profile(name)
             if name == "default":
-                print(f"Switched to: default (~/.hermes)")
+                print(f"Switched to: default (~/.qiqiclaw)")
             else:
                 print(f"Switched to: {name}")
         except (ValueError, FileNotFoundError) as e:
@@ -8895,9 +8895,9 @@ def main():
         "hooks",
         help="Inspect and manage shell-script hooks",
         description=(
-            "Inspect shell-script hooks declared in ~/.hermes/config.yaml, "
+            "Inspect shell-script hooks declared in ~/.qiqiclaw/config.yaml, "
             "test them against synthetic payloads, and manage the first-use "
-            "consent allowlist at ~/.hermes/shell-hooks-allowlist.json."
+            "consent allowlist at ~/.qiqiclaw/shell-hooks-allowlist.json."
         ),
     )
     hooks_subparsers = hooks_parser.add_subparsers(dest="hooks_action")
@@ -9270,7 +9270,7 @@ Examples:
         "reset",
         help="Reset a bundled skill — clears 'user-modified' tracking so updates work again",
         description=(
-            "Clear a bundled skill's entry from the sync manifest (~/.hermes/skills/.bundled_manifest) "
+            "Clear a bundled skill's entry from the sync manifest (~/.qiqiclaw/skills/.bundled_manifest) "
             "so future 'qiqiclaw update' runs stop marking it as user-modified. Pass --restore to also "
             "replace the current copy with the bundled version."
         ),
@@ -10014,8 +10014,8 @@ Examples:
     claw_migrate.add_argument(
         "--no-backup",
         action="store_true",
-        help="Skip the pre-migration zip snapshot of ~/.hermes/ (by default a "
-        "single restore-point archive is written to ~/.hermes/backups/ "
+        help="Skip the pre-migration zip snapshot of ~/.qiqiclaw/ (by default a "
+        "single restore-point archive is written to ~/.qiqiclaw/backups/ "
         "before apply; restorable with 'qiqiclaw import').",
     )
     claw_migrate.add_argument(

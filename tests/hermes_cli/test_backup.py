@@ -152,7 +152,7 @@ class TestBackup:
         _make_hermes_tree(qiqiclaw_home)
 
         monkeypatch.setenv("QIQICLAW_HOME", str(qiqiclaw_home))
-        # get_default_hermes_root needs this
+        # get_default_qiqiclaw_root needs this
         monkeypatch.setattr(Path, "home", lambda: tmp_path)
 
         out_zip = tmp_path / "backup.zip"

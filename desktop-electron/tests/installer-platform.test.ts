@@ -3,7 +3,7 @@ import { delimiter } from "path";
 import {
   buildQiqiclawEnv,
   getEnhancedPath,
-  hermesCliArgs,
+  qiqiclawCliArgs,
   QIQICLAW_HOME,
   QIQICLAW_PYTHON,
   QIQICLAW_SCRIPT,
@@ -19,7 +19,7 @@ describe("installer platform wiring", () => {
   });
 
   it("builds platform-specific QiQiClaw CLI invocation args", () => {
-    const args = hermesCliArgs(["--version"]);
+    const args = qiqiclawCliArgs(["--version"]);
 
     if (process.platform === "win32") {
       expect(args).toEqual(["-m", "qiqiclaw_cli.main", "--version"]);

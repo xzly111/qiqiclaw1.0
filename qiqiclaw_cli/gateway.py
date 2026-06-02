@@ -838,9 +838,9 @@ def _profile_suffix() -> str:
     """
     import hashlib
     import re
-    from qiqiclaw_constants import get_default_hermes_root
+    from qiqiclaw_constants import get_default_qiqiclaw_root
     home = get_qiqiclaw_home().resolve()
-    default = get_default_hermes_root().resolve()
+    default = get_default_qiqiclaw_root().resolve()
     if home == default:
         return ""
     # Detect <root>/profiles/<name> pattern → use the profile name
@@ -868,9 +868,9 @@ def _profile_arg(qiqiclaw_home: str | None = None) -> str:
             service definition for a different user (e.g. system service).
     """
     import re
-    from qiqiclaw_constants import get_default_hermes_root
+    from qiqiclaw_constants import get_default_qiqiclaw_root
     home = Path(qiqiclaw_home or str(get_qiqiclaw_home())).resolve()
-    default = get_default_hermes_root().resolve()
+    default = get_default_qiqiclaw_root().resolve()
     if home == default:
         return ""
     profiles_root = (default / "profiles").resolve()
@@ -1567,7 +1567,7 @@ def _remap_path_for_user(path: str, target_home_dir: str) -> str:
     If *path* lives under ``Path.home()`` the corresponding prefix is swapped
     to *target_home_dir*; otherwise the path is returned unchanged.
 
-      /root/.hermes/qiqiclaw  -> /home/alice/.hermes/qiqiclaw
+      /root/.qiqiclaw/qiqiclaw  -> /home/alice/.qiqiclaw/qiqiclaw
       /opt/qiqiclaw                 -> /opt/qiqiclaw  (kept as-is)
 
     Note: this function intentionally does NOT resolve symlinks. A venv's
@@ -1592,24 +1592,24 @@ def _qiqiclaw_home_for_target_user(target_home_dir: str) -> str:
 
     When installing a system service via sudo, get_qiqiclaw_home() resolves to
     root's home.  This translates it to the target user's equivalent path:
-      /root/.hermes                    -> /home/alice/.hermes
-      /root/.hermes/profiles/coder     -> /home/alice/.hermes/profiles/coder
+      /root/.qiqiclaw                    -> /home/alice/.qiqiclaw
+      /root/.qiqiclaw/profiles/coder     -> /home/alice/.qiqiclaw/profiles/coder
       /opt/custom-qiqiclaw               → /opt/custom-qiqiclaw  (kept as-is)
     """
     current_hermes = get_qiqiclaw_home().resolve()
-    current_default = (Path.home() / ".hermes").resolve()
-    target_default = Path(target_home_dir) / ".hermes"
+    current_default = (Path.home() / ".qiqiclaw").resolve()
+    target_default = Path(target_home_dir) / ".qiqiclaw"
 
-    # Default ~/.hermes -> remap to target user's default
+    # Default ~/.qiqiclaw -> remap to target user's default
     if current_hermes == current_default:
         return str(target_default)
 
-    # Profile or subdir of ~/.hermes -> preserve the relative structure
+    # Profile or subdir of ~/.qiqiclaw -> preserve the relative structure
     try:
         relative = current_hermes.relative_to(current_default)
         return str(target_default / relative)
     except ValueError:
-        # Completely custom path (not under ~/.hermes) -> keep as-is
+        # Completely custom path (not under ~/.qiqiclaw) -> keep as-is
         return str(current_hermes)
 
 

@@ -27,9 +27,8 @@ const IS_WINDOWS = process.platform === "win32";
 // Resolve the QiQiClaw data directory. Precedence:
 //   1. QIQICLAW_HOME env var if set (install.ps1 sets it User-scope on
 //      Windows; users may also override manually for WSL/custom setups).
-//   2. On Windows, prefer ~/.hermes, matching install.ps1. Also probe the
-//      old %LOCALAPPDATA%\hermes layout so existing users are not stranded.
-//   3. Fresh install fallback: ~/.hermes on every platform.
+//   2. On Windows, prefer ~/.qiqiclaw, matching install.ps1.
+//   3. Fresh install fallback: ~/.qiqiclaw on every platform.
 //
 // Motivating bug: Electron launched from the Start Menu doesn't always
 // inherit shell-set env vars, so the desktop must resolve the same default
@@ -37,7 +36,7 @@ const IS_WINDOWS = process.platform === "win32";
 function looksLikeQiqiclawHome(dir: string): boolean {
   if (!existsSync(dir)) return false;
   return (
-    existsSync(join(dir, "hermes-agent")) ||
+    existsSync(join(dir, "qiqiclaw")) ||
     existsSync(join(dir, "gateway.pid")) ||
     existsSync(join(dir, "config.yaml")) ||
     existsSync(join(dir, "active_profile")) ||
@@ -46,15 +45,9 @@ function looksLikeQiqiclawHome(dir: string): boolean {
 }
 
 function defaultQiqiclawHome(): string {
-  const homeDot = join(homedir(), ".hermes");
+  const homeDot = join(homedir(), ".qiqiclaw");
   if (!IS_WINDOWS) return homeDot;
-
-  const localApp = process.env.LOCALAPPDATA
-    ? join(process.env.LOCALAPPDATA, "hermes")
-    : null;
-
   if (looksLikeQiqiclawHome(homeDot)) return homeDot;
-  if (localApp && looksLikeQiqiclawHome(localApp)) return localApp;
 
   // Neither populated yet — fall back to install.ps1's default so a
   // fresh install lines up with where the installer will write.
@@ -113,7 +106,7 @@ export const QIQICLAW_HOME =
   process.env.QIQICLAW_HOME?.trim() ||
   readQiqiclawHomeOverride() ||
   defaultQiqiclawHome();
-export const QIQICLAW_REPO = join(QIQICLAW_HOME, "hermes-agent");
+export const QIQICLAW_REPO = join(QIQICLAW_HOME, "qiqiclaw");
 export const QIQICLAW_VENV = join(QIQICLAW_REPO, "venv");
 // On Windows, use `pythonw.exe` (the GUI-subsystem interpreter that ships in
 // every venv) instead of `python.exe` so that subprocess spawns don't flash
@@ -165,7 +158,7 @@ export function hasQiqiclawCli(repo: string = QIQICLAW_REPO): boolean {
 /** The Python + qiqiclaw launcher paths for a QiQiClaw install rooted at `home`,
  *  in the layout the desktop's own installer produces. */
 function installBinariesFor(home: string): { python: string; script: string } {
-  const repo = join(home, "hermes-agent");
+  const repo = join(home, "qiqiclaw");
   const venv = join(repo, "venv");
   const script = resolveCliScript(repo);
   return IS_WINDOWS
@@ -176,7 +169,7 @@ function installBinariesFor(home: string): { python: string; script: string } {
     : { python: join(venv, "bin", "python"), script };
 }
 
-export function hermesCliArgs(args: string[] = []): string[] {
+export function qiqiclawCliArgs(args: string[] = []): string[] {
   if (process.platform === "win32") {
     return ["-m", "qiqiclaw_cli.main", ...args];
   }
@@ -307,7 +300,7 @@ function activeAuthFile(profile: string): string {
 // the user might see in `model.provider` in config.yaml; values are the
 // env vars the gateway expects to read from .env. Names that don't
 // appear here either don't need a key (local providers, nous) or have
-// OAuth-style credentials (covered separately via hasHermesAuthCredential).
+// OAuth-style credentials are covered separately through auth.json.
 //
 // Used by the install-gate check below. Previously that check
 // hard-coded only OPENROUTER_API_KEY / ANTHROPIC_API_KEY / OPENAI_API_KEY,
@@ -446,7 +439,7 @@ export function inspectInstallTarget(): InstallTargetInfo {
 }
 
 /** True when `dir` is a QiQiClaw home the desktop can drive as-is — it must
- *  contain a `hermes-agent` install with the venv binaries in the layout the
+ *  contain a `qiqiclaw` install with the venv binaries in the layout the
  *  desktop expects. A hand-rolled install with a different layout fails here
  *  rather than being silently adopted into a broken state (issue #272). */
 export function validateQiqiclawHome(dir: string): boolean {
@@ -526,7 +519,7 @@ export async function verifyInstall(): Promise<boolean> {
   return new Promise((resolve) => {
     execFile(
       QIQICLAW_PYTHON,
-      hermesCliArgs(["--version"]),
+      qiqiclawCliArgs(["--version"]),
       {
         cwd: QIQICLAW_REPO,
         env: buildQiqiclawEnv(),
@@ -573,7 +566,7 @@ export async function getHermesVersion(): Promise<string | null> {
   return new Promise((resolve) => {
     execFile(
       QIQICLAW_PYTHON,
-      hermesCliArgs(["--version"]),
+      qiqiclawCliArgs(["--version"]),
       {
         cwd: QIQICLAW_REPO,
         env: buildQiqiclawEnv(),
@@ -602,7 +595,7 @@ export function runHermesDoctor(): string {
     return "QiQiClaw is not installed.";
   }
   try {
-    const output = execFileSync(QIQICLAW_PYTHON, hermesCliArgs(["doctor"]), {
+    const output = execFileSync(QIQICLAW_PYTHON, qiqiclawCliArgs(["doctor"]), {
       cwd: QIQICLAW_REPO,
       env: buildQiqiclawEnv(),
       stdio: ["ignore", "pipe", "pipe"],
@@ -680,7 +673,7 @@ export async function runClawMigrate(
   emit(`Migrating from ${openclaw.path}...\n`);
 
   return new Promise((resolve, reject) => {
-    const args = hermesCliArgs(["claw", "migrate", "--preset", "full"]);
+    const args = qiqiclawCliArgs(["claw", "migrate", "--preset", "full"]);
 
     const proc = spawn(QIQICLAW_PYTHON, args, {
       cwd: QIQICLAW_REPO,
@@ -734,7 +727,7 @@ export async function runHermesUpdate(
   emit("Running QiQiClaw update...\n");
 
   return new Promise((resolve, reject) => {
-    const proc = spawn(QIQICLAW_PYTHON, hermesCliArgs(["update"]), {
+    const proc = spawn(QIQICLAW_PYTHON, qiqiclawCliArgs(["update"]), {
       cwd: QIQICLAW_REPO,
       env: buildQiqiclawEnv({ TERM: "dumb" }),
       stdio: ["ignore", "pipe", "pipe"],
@@ -798,7 +791,7 @@ const STAGE_MARKERS: { pattern: RegExp; step: number; title: string }[] = [
   },
   {
     pattern:
-      /Cloning|cloning|Updating.*repository|Repository|Installing to .*hermes-agent|Downloading PortableGit/i,
+      /Cloning|cloning|Updating.*repository|Repository|Installing to .*qiqiclaw|Downloading PortableGit/i,
     step: 4,
     title: "Downloading QiQiClaw",
   },
@@ -819,7 +812,7 @@ const STAGE_MARKERS: { pattern: RegExp; step: number; title: string }[] = [
     // used to match here and pinned the progress bar at 100% while Playwright
     // and TUI deps were still running — see issue #104.
     pattern:
-      /Installation complete|hermes command ready|Configuration directory ready|QiQiClaw (installation )?(finished|is ready)/i,
+      /Installation complete|qiqiclaw command ready|Configuration directory ready|QiQiClaw (installation )?(finished|is ready)/i,
     step: 7,
     title: "Finishing setup",
   },
@@ -987,7 +980,7 @@ function resolvePowerShellExe(): string {
 
 async function runInstallWindows(emit: (t: string) => void): Promise<void> {
   // We can't `irm | iex` and pass parameters, and we want to override the
-  // installer defaults so the desktop app's QiQiClaw home stays at ~/.hermes.
+  // installer defaults so the desktop app's QiQiClaw home stays at ~/.qiqiclaw.
   // Strategy: write a small wrapper .ps1 to %TEMP%, run it with -File.
   const home = homedir();
   const qiqiclawHome = QIQICLAW_HOME;
@@ -1119,7 +1112,7 @@ export async function runHermesBackup(
   if (!existsSync(QIQICLAW_PYTHON) || !hasQiqiclawCli()) {
     return { success: false, error: "QiQiClaw is not installed." };
   }
-  const args = hermesCliArgs();
+  const args = qiqiclawCliArgs();
   if (profile && profile !== "default") args.push("-p", profile);
   args.push("backup");
 
@@ -1167,7 +1160,7 @@ export async function runHermesImport(
   if (!existsSync(QIQICLAW_PYTHON) || !hasQiqiclawCli()) {
     return { success: false, error: "QiQiClaw is not installed." };
   }
-  const args = hermesCliArgs();
+  const args = qiqiclawCliArgs();
   if (profile && profile !== "default") args.push("-p", profile);
   args.push("import", archive.path);
 
@@ -1229,7 +1222,7 @@ export function runHermesDump(): Promise<string> {
   return new Promise((resolve) => {
     execFile(
       QIQICLAW_PYTHON,
-      hermesCliArgs(["dump"]),
+      qiqiclawCliArgs(["dump"]),
       {
         cwd: QIQICLAW_REPO,
         env: buildQiqiclawEnv({ TERM: "dumb" }),

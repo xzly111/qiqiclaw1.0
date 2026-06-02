@@ -173,7 +173,7 @@ export async function sshListInstalledSkills(
 import os, json, sys
 payload = json.load(sys.stdin)
 profile = payload.get("profile")
-skills_dir = os.path.expanduser(f"~/.hermes/profiles/{profile}/skills" if profile and profile != "default" else "~/.hermes/skills")
+skills_dir = os.path.expanduser(f"~/.qiqiclaw/profiles/{profile}/skills" if profile and profile != "default" else "~/.qiqiclaw/skills")
 skills = []
 
 def read_meta(skill_path):
@@ -243,7 +243,7 @@ export async function sshInstallSkill(
   try {
     const stdout = await sshExec(
       config,
-      buildRemoteHermesCmd(["skills", "install", identifier, "--yes"], " 2>&1"),
+      buildRemoteQiqiclawCmd(["skills", "install", identifier, "--yes"], " 2>&1"),
       undefined,
       120000,
     );
@@ -260,7 +260,7 @@ export async function sshUninstallSkill(
   try {
     const stdout = await sshExec(
       config,
-      buildRemoteHermesCmd(["skills", "uninstall", name], " 2>&1"),
+      buildRemoteQiqiclawCmd(["skills", "uninstall", name], " 2>&1"),
     );
     return classifySkillCliOutput(stdout ?? "");
   } catch (err) {
@@ -275,7 +275,7 @@ export async function sshSearchSkills(
   try {
     const out = await sshExec(
       config,
-      `${buildRemoteHermesCmd(["skills", "browse", "--query", query, "--json"], " 2>/dev/null")} || echo "[]"`,
+      `${buildRemoteQiqiclawCmd(["skills", "browse", "--query", query, "--json"], " 2>/dev/null")} || echo "[]"`,
     );
     const parsed = JSON.parse(out.trim() || "[]");
     if (Array.isArray(parsed)) {
@@ -323,16 +323,16 @@ function serializeEntries(
 
 function remoteMemoryPath(profile?: string): string {
   if (profile && profile !== "default") {
-    return `~/.hermes/profiles/${profile}/memories/MEMORY.md`;
+    return `~/.qiqiclaw/profiles/${profile}/memories/MEMORY.md`;
   }
-  return "~/.hermes/memories/MEMORY.md";
+  return "~/.qiqiclaw/memories/MEMORY.md";
 }
 
 function remoteUserPath(profile?: string): string {
   if (profile && profile !== "default") {
-    return `~/.hermes/profiles/${profile}/memories/USER.md`;
+    return `~/.qiqiclaw/profiles/${profile}/memories/USER.md`;
   }
-  return "~/.hermes/memories/USER.md";
+  return "~/.qiqiclaw/memories/USER.md";
 }
 
 async function sshGetSessionStats(
@@ -343,7 +343,7 @@ async function sshGetSessionStats(
 import sqlite3, json, os, sys
 payload = json.load(sys.stdin)
 profile = payload.get("profile")
-db = os.path.expanduser(f"~/.hermes/profiles/{profile}/state.db" if profile and profile != "default" else "~/.hermes/state.db")
+db = os.path.expanduser(f"~/.qiqiclaw/profiles/{profile}/state.db" if profile and profile != "default" else "~/.qiqiclaw/state.db")
 if not os.path.exists(db):
     print(json.dumps({"totalSessions": 0, "totalMessages": 0}))
     sys.exit(0)
@@ -479,8 +479,8 @@ You strive to be helpful while being safe and responsible. You respect the user'
 
 function remoteSoulPath(profile?: string): string {
   if (profile && profile !== "default")
-    return `~/.hermes/profiles/${profile}/SOUL.md`;
-  return "~/.hermes/SOUL.md";
+    return `~/.qiqiclaw/profiles/${profile}/SOUL.md`;
+  return "~/.qiqiclaw/SOUL.md";
 }
 
 export async function sshReadSoul(
@@ -627,8 +627,8 @@ function localizeToolDefs(
 
 function remoteConfigPath(profile?: string): string {
   if (profile && profile !== "default")
-    return `$HOME/.hermes/profiles/${profile}/config.yaml`;
-  return `$HOME/.hermes/config.yaml`;
+    return `$HOME/.qiqiclaw/profiles/${profile}/config.yaml`;
+  return `$HOME/.qiqiclaw/config.yaml`;
 }
 
 export async function sshGetToolsets(
@@ -716,8 +716,8 @@ export async function sshSetToolsetEnabled(
 
 function remoteEnvPath(profile?: string): string {
   if (profile && profile !== "default")
-    return `~/.hermes/profiles/${profile}/.env`;
-  return "~/.hermes/.env";
+    return `~/.qiqiclaw/profiles/${profile}/.env`;
+  return "~/.qiqiclaw/.env";
 }
 
 export async function sshReadEnv(
@@ -1013,8 +1013,8 @@ export async function sshSetConfigValue(
 }
 
 export function sshGetQiqiclawHome(_config: SshConfig, profile?: string): string {
-  if (profile && profile !== "default") return `~/.hermes/profiles/${profile}`;
-  return "~/.hermes";
+  if (profile && profile !== "default") return `~/.qiqiclaw/profiles/${profile}`;
+  return "~/.qiqiclaw";
 }
 
 export async function sshGetModelConfig(
@@ -1078,7 +1078,7 @@ payload = json.load(sys.stdin)
 profile = payload.get("profile")
 limit = max(1, min(200, int(payload.get("limit") or 30)))
 offset = max(0, int(payload.get("offset") or 0))
-db = os.path.expanduser(f"~/.hermes/profiles/{profile}/state.db" if profile and profile != "default" else "~/.hermes/state.db")
+db = os.path.expanduser(f"~/.qiqiclaw/profiles/{profile}/state.db" if profile and profile != "default" else "~/.qiqiclaw/state.db")
 if not os.path.exists(db):
     print("[]"); sys.exit(0)
 conn = sqlite3.connect(db)
@@ -1126,7 +1126,7 @@ import sqlite3, json, os, sys
 payload = json.load(sys.stdin)
 profile = payload.get("profile")
 session_id = payload.get("sessionId") or ""
-db = os.path.expanduser(f"~/.hermes/profiles/{profile}/state.db" if profile and profile != "default" else "~/.hermes/state.db")
+db = os.path.expanduser(f"~/.qiqiclaw/profiles/{profile}/state.db" if profile and profile != "default" else "~/.qiqiclaw/state.db")
 if not os.path.exists(db):
     print("[]"); sys.exit(0)
 conn = sqlite3.connect(db)
@@ -1259,7 +1259,7 @@ payload = json.load(sys.stdin)
 profile = payload.get("profile")
 query = payload.get("query") or ""
 limit = max(1, min(200, int(payload.get("limit") or 20)))
-db = os.path.expanduser(f"~/.hermes/profiles/{profile}/state.db" if profile and profile != "default" else "~/.hermes/state.db")
+db = os.path.expanduser(f"~/.qiqiclaw/profiles/{profile}/state.db" if profile and profile != "default" else "~/.qiqiclaw/state.db")
 if not os.path.exists(db):
     print("[]"); sys.exit(0)
 conn = sqlite3.connect(db)
@@ -1308,7 +1308,7 @@ export async function sshListProfiles(
 ): Promise<SshProfileInfo[]> {
   const script = `
 import os, json
-hermes_home = os.path.expanduser("~/.hermes")
+hermes_home = os.path.expanduser("~/.qiqiclaw")
 profiles_dir = os.path.join(hermes_home, "profiles")
 profiles = []
 
@@ -1380,7 +1380,7 @@ print(json.dumps(profiles))
     return [
       {
         name: "default",
-        path: "~/.hermes",
+        path: "~/.qiqiclaw",
         isDefault: true,
         isActive: true,
         model: "",
@@ -1406,12 +1406,12 @@ export async function sshCreateProfile(
     if (clone) {
       await sshExec(
         config,
-        `${buildRemoteHermesCmd(["profiles", "create", safe, "--clone-from", "default"], " 2>&1")} || mkdir -p ~/.hermes/profiles/${quoted}`,
+        `${buildRemoteQiqiclawCmd(["profiles", "create", safe, "--clone-from", "default"], " 2>&1")} || mkdir -p ~/.qiqiclaw/profiles/${quoted}`,
       );
     } else {
       await sshExec(
         config,
-        `${buildRemoteHermesCmd(["profiles", "create", safe], " 2>&1")} || mkdir -p ~/.hermes/profiles/${quoted}`,
+        `${buildRemoteQiqiclawCmd(["profiles", "create", safe], " 2>&1")} || mkdir -p ~/.qiqiclaw/profiles/${quoted}`,
       );
     }
     return true;
@@ -1430,7 +1430,7 @@ export async function sshDeleteProfile(
     const quoted = shellQuote(safe);
     await sshExec(
       config,
-      `${buildRemoteHermesCmd(["profiles", "delete", safe, "--yes"], " 2>&1")} || rm -rf ~/.hermes/profiles/${quoted}`,
+      `${buildRemoteQiqiclawCmd(["profiles", "delete", safe, "--yes"], " 2>&1")} || rm -rf ~/.qiqiclaw/profiles/${quoted}`,
     );
     return true;
   } catch {
@@ -1481,7 +1481,7 @@ export function buildGatewayStartCommand(): string {
     `if ${SYSTEMD_QIQICLAW_UNIT_TEST}; then ` +
     `${systemdStart(SYSTEMD_QIQICLAW_UNIT)}; ` +
     `else ` +
-    `(nohup ${buildRemoteHermesCmd(["gateway", "start"])} > $HOME/.hermes/gateway.log 2>&1 &); ` +
+    `(nohup ${buildRemoteQiqiclawCmd(["gateway", "start"])} > $HOME/.qiqiclaw/gateway.log 2>&1 &); ` +
     `fi`
   );
 }
@@ -1497,9 +1497,9 @@ export function buildGatewayStopCommand(): string {
     `if ${SYSTEMD_QIQICLAW_UNIT_TEST}; then ` +
     `${systemdStop(SYSTEMD_QIQICLAW_UNIT)}; ` +
     `else ` +
-    `${buildRemoteHermesCmd(["gateway", "stop"], " 2>/dev/null")} || ` +
-    `(if [ -f $HOME/.hermes/gateway.pid ]; then ` +
-    `pid=$(python3 -c "import json; d=json.load(open('$HOME/.hermes/gateway.pid')); print(d['pid'] if isinstance(d,dict) else d)" 2>/dev/null); ` +
+    `${buildRemoteQiqiclawCmd(["gateway", "stop"], " 2>/dev/null")} || ` +
+    `(if [ -f $HOME/.qiqiclaw/gateway.pid ]; then ` +
+    `pid=$(python3 -c "import json; d=json.load(open('$HOME/.qiqiclaw/gateway.pid')); print(d['pid'] if isinstance(d,dict) else d)" 2>/dev/null); ` +
     `[ -n "$pid" ] && kill $pid 2>/dev/null; fi); true; ` +
     `fi`
   );
@@ -1516,8 +1516,8 @@ export function buildGatewayStatusCommand(): string {
     `if ${SYSTEMD_QIQICLAW_UNIT_TEST}; then ` +
     `systemctl is-active ${SYSTEMD_QIQICLAW_UNIT} 2>/dev/null || true; ` +
     `else ` +
-    `if [ -f $HOME/.hermes/gateway.pid ]; then ` +
-    `pid=$(python3 -c "import json,sys; d=json.load(open('$HOME/.hermes/gateway.pid')); print(d.get('pid',d) if isinstance(d,dict) else d)" 2>/dev/null || cat $HOME/.hermes/gateway.pid); ` +
+    `if [ -f $HOME/.qiqiclaw/gateway.pid ]; then ` +
+    `pid=$(python3 -c "import json,sys; d=json.load(open('$HOME/.qiqiclaw/gateway.pid')); print(d.get('pid',d) if isinstance(d,dict) else d)" 2>/dev/null || cat $HOME/.qiqiclaw/gateway.pid); ` +
     `kill -0 $pid 2>/dev/null && echo "running" || echo "stopped"; ` +
     `else echo "stopped"; fi; ` +
     `fi`
@@ -1563,17 +1563,17 @@ export async function sshReadRemoteApiKey(config: SshConfig): Promise<string> {
 
 // ── Versions ──────────────────────────────────────────────────────────────────
 
-export async function sshGetHermesVersion(
+export async function sshGetQiqiclawVersion(
   config: SshConfig,
 ): Promise<string | null> {
   try {
     // Use the venv-probe path so the version string is the real multi-line
     // output (Engine / Released / Python / OpenAI SDK) the Settings UI
-    // parses, not an empty string when the /usr/local/bin/hermes wrapper
-    // refuses to run as the hermes user. See buildRemoteHermesCmd notes.
+    // parses, not an empty string when the /usr/local/bin/qiqiclaw wrapper
+    // refuses to run as the hermes user. See buildRemoteQiqiclawCmd notes.
     const out = await sshExec(
       config,
-      buildRemoteHermesCmd(["--version"], " 2>/dev/null"),
+      buildRemoteQiqiclawCmd(["--version"], " 2>/dev/null"),
     );
     return out.trim() || null;
   } catch {
@@ -1599,7 +1599,7 @@ export async function sshRunKanban<T = unknown>(
     cliArgs.push("-p", opts.profile);
   }
   cliArgs.push("kanban", ...args);
-  const cmd = buildRemoteHermesCmd(cliArgs);
+  const cmd = buildRemoteQiqiclawCmd(cliArgs);
   try {
     const stdout = await sshExec(
       config,
@@ -1754,7 +1754,7 @@ export async function sshReadLogs(
 ): Promise<{ content: string; path: string }> {
   const allowed = ["agent.log", "errors.log", "gateway.log"];
   const file = logFile && allowed.includes(logFile) ? logFile : "agent.log";
-  const remotePath = `$HOME/.hermes/logs/${file}`;
+  const remotePath = `$HOME/.qiqiclaw/logs/${file}`;
   try {
     const safeLines = Math.max(
       1,
@@ -1764,9 +1764,9 @@ export async function sshReadLogs(
       config,
       `bash -c 'case "$2" in "~/"*) p="$HOME/\${2#~/}" ;; "\\$HOME/"*) p="$HOME/\${2#\\$HOME/}" ;; *) p="$2" ;; esac; tail -n "$1" -- "$p" 2>/dev/null || echo ""' -- ${shellQuote(String(safeLines))} ${shellQuote(remotePath)}`,
     );
-    return { content: content.trim(), path: `~/.hermes/logs/${file}` };
+    return { content: content.trim(), path: `~/.qiqiclaw/logs/${file}` };
   } catch {
-    return { content: "", path: `~/.hermes/logs/${file}` };
+    return { content: "", path: `~/.qiqiclaw/logs/${file}` };
   }
 }
 
@@ -1802,7 +1802,7 @@ export async function sshGetPlatformEnabled(
 ): Promise<Record<string, boolean>> {
   void profile;
   try {
-    const raw = await sshReadFile(config, "$HOME/.hermes/gateway_state.json");
+    const raw = await sshReadFile(config, "$HOME/.qiqiclaw/gateway_state.json");
     if (raw.trim()) {
       const state = JSON.parse(raw);
       const platforms = state.platforms || {};
@@ -1886,62 +1886,42 @@ export async function sshListCachedSessions(
 
 // ── Doctor / diagnostics ──────────────────────────────────────────────────────
 
-// Build a remote shell command that invokes the QiQiClaw CLI, bypassing the
-// common `/usr/local/bin/hermes` sudo-wrapper that legacy production installs ship.
-// That wrapper does `sudo -u hermes <venv>/bin/hermes "$@"`, and the sudoers
-// policy refuses to let the hermes service user run it as itself ("Sorry,
-// user hermes is not allowed to execute … as hermes"). The wrapper writes the
-// refusal to stderr and exits non-zero, breaking `hermes doctor`,
-// `hermes update`, `hermes dump`, and `hermes --version` when called over
-// SSH as the hermes user.
-//
-// Probe the well-known venv install paths first; fall back to bare `qiqiclaw`
-// and then legacy `hermes` on PATH only if none of those exist, preserving
-// the old behavior for non-installer deployments.
+// Build a remote shell command that invokes the QiQiClaw CLI.
 //
 // Each install base is probed with both `.venv` and `venv` — the venv
 // directory name is not fixed, and an install that uses the un-dotted
 // `venv` was otherwise invisible even when fully working (issue #284).
-// `~/.local/bin/qiqiclaw` and `~/.local/bin/hermes` are also probed, where
-// `pip install --user` flows place wrappers. `command -v` alone is not enough:
-// the desktop's
-// non-interactive SSH does not source `~/.profile`/`~/.bashrc`, so any
-// PATH additions made there are not visible.
+// `~/.local/bin/qiqiclaw` is also probed, where user-scoped installs place
+// wrappers. `command -v` alone is not enough: the desktop's non-interactive
+// SSH does not source `~/.profile`/`~/.bashrc`, so PATH additions made there
+// are not visible.
 //
 // Exported for unit testing the probe list without a live remote host.
-export function buildRemoteHermesCmd(args: string[], extraShell = ""): string {
+export function buildRemoteQiqiclawCmd(args: string[], extraShell = ""): string {
   const candidates = [
-    "$HOME/hermes-agent/.venv/bin/qiqiclaw",
-    "$HOME/hermes-agent/.venv/bin/hermes",
-    "$HOME/hermes-agent/venv/bin/qiqiclaw",
-    "$HOME/hermes-agent/venv/bin/hermes",
-    "$HOME/.hermes/hermes-agent/.venv/bin/qiqiclaw",
-    "$HOME/.hermes/hermes-agent/.venv/bin/hermes",
-    "$HOME/.hermes/hermes-agent/venv/bin/qiqiclaw",
-    "$HOME/.hermes/hermes-agent/venv/bin/hermes",
-    "/opt/hermes/hermes-agent/.venv/bin/qiqiclaw",
-    "/opt/hermes/hermes-agent/.venv/bin/hermes",
-    "/opt/hermes/hermes-agent/venv/bin/qiqiclaw",
-    "/opt/hermes/hermes-agent/venv/bin/hermes",
+    "$HOME/qiqiclaw/.venv/bin/qiqiclaw",
+    "$HOME/qiqiclaw/venv/bin/qiqiclaw",
+    "$HOME/.qiqiclaw/qiqiclaw/.venv/bin/qiqiclaw",
+    "$HOME/.qiqiclaw/qiqiclaw/venv/bin/qiqiclaw",
+    "/opt/qiqiclaw/qiqiclaw/.venv/bin/qiqiclaw",
+    "/opt/qiqiclaw/qiqiclaw/venv/bin/qiqiclaw",
     "$HOME/.local/bin/qiqiclaw",
-    "$HOME/.local/bin/hermes",
   ];
   const quotedArgs = args.map((a) => shellQuote(a)).join(" ");
   const probe = candidates
     .map((p) => `[ -x ${p} ] && exec ${p} ${quotedArgs}${extraShell}`)
     .join("; ");
-  const script = `${probe}; command -v qiqiclaw >/dev/null && exec qiqiclaw ${quotedArgs}${extraShell}; command -v hermes >/dev/null && exec hermes ${quotedArgs}${extraShell}; echo "ERR: QiQiClaw CLI not found on remote PATH or in any known venv location" >&2; exit 1`;
+  const script = `${probe}; command -v qiqiclaw >/dev/null && exec qiqiclaw ${quotedArgs}${extraShell}; echo "ERR: QiQiClaw CLI not found on remote PATH or in any known venv location" >&2; exit 1`;
   return `bash -c ${shellQuote(script)}`;
 }
 
 export async function sshRunDoctor(config: SshConfig): Promise<string> {
   try {
-    // `hermes doctor` writes diagnostics to stdout; redirect stderr too so
-    // any wrapper-refusal output is visible to the user rather than silently
-    // dropped.
+    // `qiqiclaw doctor` writes diagnostics to stdout; redirect stderr too so
+    // errors are visible to the user rather than silently dropped.
     const out = await sshExec(
       config,
-      buildRemoteHermesCmd(["doctor"], " 2>&1"),
+      buildRemoteQiqiclawCmd(["doctor"], " 2>&1"),
     );
     return out.trim() || "No output from doctor.";
   } catch (err) {
@@ -1952,7 +1932,7 @@ export async function sshRunDoctor(config: SshConfig): Promise<string> {
 export async function sshRunUpdate(config: SshConfig): Promise<void> {
   await sshExec(
     config,
-    buildRemoteHermesCmd(["update"], " 2>&1"),
+    buildRemoteQiqiclawCmd(["update"], " 2>&1"),
     undefined,
     120000,
   );
@@ -1962,7 +1942,7 @@ export async function sshRunDump(config: SshConfig): Promise<string> {
   try {
     const out = await sshExec(
       config,
-      buildRemoteHermesCmd(["dump"], " 2>&1"),
+      buildRemoteQiqiclawCmd(["dump"], " 2>&1"),
       undefined,
       60000,
     );
@@ -1991,9 +1971,9 @@ known = {
     "byterover": {"description": "memory.providers.byterover", "envVars": ["BRV_API_KEY"]},
 }
 roots = [
-    os.path.expanduser("~/.hermes/plugins/memory"),
+    os.path.expanduser("~/.qiqiclaw/plugins/memory"),
     os.path.expanduser("~/hermes/plugins/memory"),
-    os.path.expanduser("~/hermes-agent/plugins/memory"),
+    os.path.expanduser("~/qiqiclaw/plugins/memory"),
 ]
 names = set(known)
 for root in roots:
@@ -2025,7 +2005,7 @@ print(json.dumps(result))
 
 export async function sshListModels(config: SshConfig): Promise<SavedModel[]> {
   try {
-    const raw = await sshReadFile(config, "$HOME/.hermes/models.json");
+    const raw = await sshReadFile(config, "$HOME/.qiqiclaw/models.json");
     if (raw.trim()) return JSON.parse(raw);
   } catch {
     // no models.json on remote yet
@@ -2039,13 +2019,13 @@ export async function sshSaveModels(
 ): Promise<void> {
   await sshWriteFile(
     config,
-    "$HOME/.hermes/models.json",
+    "$HOME/.qiqiclaw/models.json",
     JSON.stringify(models, null, 2),
   );
 }
 
 // Mirror the local CRUD helpers in models.ts against the remote
-// ~/.hermes/models.json. Each operation does a full read/mutate/write so the
+// ~/.qiqiclaw/models.json. Each operation does a full read/mutate/write so the
 // SSH cost is the same as a manual edit — there is no remote API to call
 // instead, and the file is small (a few KB at most).
 

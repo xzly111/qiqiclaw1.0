@@ -13,8 +13,8 @@ import { getAppLocale } from "./locale";
 /**
  * The session cache lives alongside its own profile's data so profiles
  * don't share a single cache file. The default profile keeps
- * ~/.hermes/desktop/sessions.json; named profiles use
- * ~/.hermes/profiles/<name>/desktop/sessions.json (issue #311).
+ * ~/.qiqiclaw/desktop/sessions.json; named profiles use
+ * ~/.qiqiclaw/profiles/<name>/desktop/sessions.json (issue #311).
  */
 function cacheFilePath(): string {
   return join(

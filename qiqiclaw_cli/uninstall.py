@@ -204,8 +204,8 @@ def uninstall_gateway_service():
 def _is_default_qiqiclaw_home(qiqiclaw_home: Path) -> bool:
     """Return True when ``qiqiclaw_home`` points at the default (non-profile) root."""
     try:
-        from qiqiclaw_constants import get_default_hermes_root
-        return qiqiclaw_home.resolve() == get_default_hermes_root().resolve()
+        from qiqiclaw_constants import get_default_qiqiclaw_root
+        return qiqiclaw_home.resolve() == get_default_qiqiclaw_root().resolve()
     except Exception:
         return False
 

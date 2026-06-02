@@ -24,8 +24,8 @@ param(
     [string]$Commit = "",
     [string]$Tag = "",
     [Alias("QiQiClawHome")]
-    [string]$QiqiclawHome = "$env:USERPROFILE\.hermes",
-    [string]$InstallDir = "$env:USERPROFILE\.hermes\hermes-agent",
+    [string]$QiqiclawHome = "$env:USERPROFILE\.qiqiclaw",
+    [string]$InstallDir = "$env:USERPROFILE\.qiqiclaw\qiqiclaw",
 
     # --- Stage protocol (additive; default invocation behaves as before) ----
     # See the "Stage protocol" section near the bottom of the file for the
@@ -1394,7 +1394,7 @@ exit /b %ERRORLEVEL%
     
     # Add the project directory to user PATH so qiqiclaw.cmd is globally available.
     # The wrapper invokes the project launcher, which re-enters the managed venv
-    # and keeps QIQICLAW_HOME aligned with the desktop-compatible .hermes data directory.
+    # and keeps QIQICLAW_HOME aligned with the desktop-compatible .qiqiclaw data directory.
     $currentPath = [Environment]::GetEnvironmentVariable("Path", "User")
     
     if ($currentPath -notlike "*$qiqiclawBin*") {
@@ -1409,7 +1409,7 @@ exit /b %ERRORLEVEL%
     }
     
     # Set QIQICLAW_HOME so the Python code finds config/data in the right place.
-    # The desktop-compatible default is .hermes, not the upstream ~/.qiqiclaw path.
+    # The desktop-compatible default is .qiqiclaw, not the upstream ~/.qiqiclaw path.
     $currentQiqiclawHome = [Environment]::GetEnvironmentVariable("QIQICLAW_HOME", "User")
     if (-not $currentQiqiclawHome -or $currentQiqiclawHome -ne $QiqiclawHome) {
         [Environment]::SetEnvironmentVariable("QIQICLAW_HOME", $QiqiclawHome, "User")

@@ -9,7 +9,7 @@ vi.mock("../src/main/locale", () => ({
 }));
 
 import {
-  buildRemoteHermesCmd,
+  buildRemoteQiqiclawCmd,
   sshSetConfigValue,
   buildGatewayStartCommand,
   buildGatewayStopCommand,
@@ -25,17 +25,16 @@ function systemdBranch(command: string): string {
 const sshConfig: SshConfig = {
   host: "example.test",
   port: 22,
-  username: "hermes",
+  username: "qiqiclaw",
   keyPath: "",
   remotePort: 8642,
   localPort: 18642,
 };
 
-function runWithHermesShim(command: string): Buffer {
-  const home = mkdtempSync(join(tmpdir(), "hermes-ssh-cmd-home-"));
+function runWithQiqiclawShim(command: string): Buffer {
+  const home = mkdtempSync(join(tmpdir(), "qiqiclaw-ssh-cmd-home-"));
   const bin = join(home, "bin");
   mkdirSync(bin, { recursive: true });
-  const hermes = join(bin, "hermes");
   const qiqiclaw = join(bin, "qiqiclaw");
   const shim = [
     "#!/usr/bin/env bash",
@@ -46,9 +45,7 @@ function runWithHermesShim(command: string): Buffer {
     'printf "%s\\0" "$@"',
     "",
   ].join("\n");
-  writeFileSync(hermes, shim);
   writeFileSync(qiqiclaw, shim);
-  chmodSync(hermes, 0o755);
   chmodSync(qiqiclaw, 0o755);
   return execFileSync("bash", ["-lc", command], {
     env: {
@@ -81,9 +78,9 @@ describe("ssh remote config writes", () => {
   );
 });
 
-describe("ssh Hermes command quoting", () => {
+describe("ssh QiQiClaw command quoting", () => {
   it("shell-quotes the whole bash script without dropping per-argument quoting", () => {
-    const command = buildRemoteHermesCmd([
+    const command = buildRemoteQiqiclawCmd([
       "kanban",
       "create",
       "My task title",
@@ -92,14 +89,12 @@ describe("ssh Hermes command quoting", () => {
     ]);
 
     expect(command).not.toContain(
-      "bash -c '[ -x $HOME/hermes-agent/.venv/bin/hermes ] && exec $HOME/hermes-agent/.venv/bin/hermes 'kanban' 'create'",
+      "bash -c '[ -x $HOME/qiqiclaw/.venv/bin/hermes ] && exec $HOME/qiqiclaw/.venv/bin/hermes 'kanban' 'create'",
     );
     expect(command).toContain(
-      `bash -c '[ -x $HOME/hermes-agent/.venv/bin/qiqiclaw ] && exec $HOME/hermes-agent/.venv/bin/qiqiclaw '"'"'kanban'"'"'`,
+      `bash -c '[ -x $HOME/qiqiclaw/.venv/bin/qiqiclaw ] && exec $HOME/qiqiclaw/.venv/bin/qiqiclaw '"'"'kanban'"'"'`,
     );
-    expect(command).toContain(
-      `$HOME/hermes-agent/.venv/bin/hermes '"'"'kanban'"'"'`,
-    );
+    expect(command).not.toContain("bin/hermes");
   });
 
   it.each([
@@ -124,13 +119,13 @@ describe("ssh Hermes command quoting", () => {
       ["kanban", "create", "User's task", "--json"],
     ],
   ])("preserves %s", (_name, expectedArgs) => {
-    const command = buildRemoteHermesCmd(expectedArgs);
-    expect(parseNulArgs(runWithHermesShim(command))).toEqual(expectedArgs);
+    const command = buildRemoteQiqiclawCmd(expectedArgs);
+    expect(parseNulArgs(runWithQiqiclawShim(command))).toEqual(expectedArgs);
   });
 
   it("preserves existing extraShell redirects", () => {
-    const output = runWithHermesShim(
-      buildRemoteHermesCmd(["doctor"], " 2>&1"),
+    const output = runWithQiqiclawShim(
+      buildRemoteQiqiclawCmd(["doctor"], " 2>&1"),
     ).toString("utf8");
     expect(output).toBe("doctor stderr preserved\n");
   });
@@ -184,36 +179,31 @@ describe("ssh gateway commands (issue #285)", () => {
   });
 });
 
-describe("buildRemoteHermesCmd venv probe (issue #284)", () => {
-  const cmd = buildRemoteHermesCmd(["--version"]);
+describe("buildRemoteQiqiclawCmd venv probe (issue #284)", () => {
+  const cmd = buildRemoteQiqiclawCmd(["--version"]);
 
   it("probes both .venv and venv for every install base", () => {
     for (const base of [
-      "$HOME/hermes-agent",
-      "$HOME/.hermes/hermes-agent",
-      "/opt/hermes/hermes-agent",
+      "$HOME/qiqiclaw",
+      "$HOME/.qiqiclaw/qiqiclaw",
+      "/opt/qiqiclaw/qiqiclaw",
     ]) {
       expect(cmd).toContain(`${base}/.venv/bin/qiqiclaw`);
-      expect(cmd).toContain(`${base}/.venv/bin/hermes`);
       expect(cmd).toContain(`${base}/venv/bin/qiqiclaw`);
-      expect(cmd).toContain(`${base}/venv/bin/hermes`);
     }
   });
 
   it("probes ~/.local/bin where pip --user installs a wrapper", () => {
     expect(cmd).toContain("$HOME/.local/bin/qiqiclaw");
-    expect(cmd).toContain("$HOME/.local/bin/hermes");
   });
 
   it("does not probe the /usr/local/bin sudo-wrapper it deliberately bypasses", () => {
-    expect(cmd).not.toContain("/usr/local/bin/hermes");
+    expect(cmd).not.toContain("/usr/local/bin/qiqiclaw");
   });
 
-  it("falls back to bare qiqiclaw, then legacy hermes on PATH", () => {
+  it("falls back to bare qiqiclaw on PATH", () => {
     expect(cmd).toContain("command -v qiqiclaw");
-    expect(cmd).toContain("command -v hermes");
-    expect(cmd.indexOf("command -v qiqiclaw")).toBeLessThan(
-      cmd.indexOf("command -v hermes"),
-    );
+    expect(cmd).not.toContain("command -v hermes");
+    expect(cmd).not.toContain("exec hermes");
   });
 });
