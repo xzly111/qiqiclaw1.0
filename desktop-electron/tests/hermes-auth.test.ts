@@ -38,6 +38,12 @@ vi.mock("../src/main/installer", () => ({
   HERMES_PYTHON: "/usr/bin/python3",
   HERMES_REPO: "/tmp/hermes-repo",
   HERMES_HOME: "/tmp/hermes-home",
+  buildQiqiclawEnv: (extra: Record<string, string> = {}) => ({
+    HERMES_HOME: "/tmp/hermes-home",
+    QIQICLAW_HOME: "/tmp/hermes-home",
+    PATH: process.env.PATH || "",
+    ...extra,
+  }),
   hermesCliArgs: (args: string[]) => args,
   getEnhancedPath: () => process.env.PATH || "",
 }));
