@@ -1164,6 +1164,18 @@ setup_path() {
         fi
     else
         log_info "~/.local/bin already on PATH"
+        # The installer process can inherit ~/.local/bin from a parent
+        # launcher even when the user's interactive shell files do not set it.
+        # Persist the path anyway so a fresh terminal can run `qiqiclaw`.
+        for SHELL_CONFIG in "$HOME/.bashrc" "$HOME/.zshrc" "$HOME/.profile"; do
+            [ -f "$SHELL_CONFIG" ] || continue
+            if ! grep -v '^[[:space:]]*#' "$SHELL_CONFIG" 2>/dev/null | grep -qE 'PATH=.*\.local/bin'; then
+                echo "" >> "$SHELL_CONFIG"
+                echo "# QIQI claw — ensure ~/.local/bin is on PATH" >> "$SHELL_CONFIG"
+                echo 'export PATH="$HOME/.local/bin:$PATH"' >> "$SHELL_CONFIG"
+                log_success "Added ~/.local/bin to PATH in $SHELL_CONFIG"
+            fi
+        done
     fi
 
     # Export for current session so qiqiclaw works immediately

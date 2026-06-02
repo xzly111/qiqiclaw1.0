@@ -27,6 +27,7 @@ def test_unix_installer_links_project_launcher_not_console_entrypoint():
     assert 'HERMES_BIN=' not in src
     assert 'ln -sf "$QIQICLAW_BIN" "$command_link_dir/qiqiclaw"' in src
     assert "All CLI commands are global via: qiqiclaw <command>" in src
+    assert "fresh terminal can run `qiqiclaw`" in src
 
 
 def test_windows_installer_creates_project_launcher_cmd():
