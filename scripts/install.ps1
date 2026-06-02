@@ -1421,6 +1421,7 @@ exit /b %ERRORLEVEL%
     $env:Path = "$qiqiclawBin;$env:Path"
     
     Write-Success "qiqiclaw command ready"
+    Write-Info "All CLI commands are global via: qiqiclaw <command>"
 }
 
 function Copy-ConfigTemplates {

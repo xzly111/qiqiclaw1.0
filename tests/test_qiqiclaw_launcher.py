@@ -26,6 +26,7 @@ def test_unix_installer_links_project_launcher_not_console_entrypoint():
     assert 'QIQICLAW_BIN="$INSTALL_DIR/qiqiclaw"' in src
     assert 'HERMES_BIN=' not in src
     assert 'ln -sf "$QIQICLAW_BIN" "$command_link_dir/qiqiclaw"' in src
+    assert "All CLI commands are global via: qiqiclaw <command>" in src
 
 
 def test_windows_installer_creates_project_launcher_cmd():
@@ -38,6 +39,7 @@ def test_windows_installer_creates_project_launcher_cmd():
     assert "HermesHome" not in src
     assert '$qiqiclawBin = "$InstallDir"' in src
     assert '$qiqiclawBin = "$InstallDir\\venv\\Scripts"' not in src
+    assert "All CLI commands are global via: qiqiclaw <command>" in src
 
 
 def test_node_bootstrap_uses_qiqiclaw_data_home_default():

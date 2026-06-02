@@ -1059,6 +1059,7 @@ setup_path() {
         export PATH="$command_link_dir:$PATH"
         log_info "$command_link_display_dir is the native Termux command path"
         log_success "qiqiclaw command ready"
+        log_info "All CLI commands are global via: qiqiclaw <command>"
         return 0
     fi
 
@@ -1077,6 +1078,7 @@ setup_path() {
                 >/dev/null 2>&1; then
             log_info "/usr/local/bin is already on PATH for all shells"
             log_success "qiqiclaw command ready"
+            log_info "All CLI commands are global via: qiqiclaw <command>"
             return 0
         fi
 
@@ -1094,6 +1096,7 @@ setup_path() {
             fi
         done
         log_success "qiqiclaw command ready"
+        log_info "All CLI commands are global via: qiqiclaw <command>"
         return 0
     fi
 
@@ -1167,6 +1170,7 @@ setup_path() {
     export PATH="$command_link_dir:$PATH"
 
     log_success "qiqiclaw command ready"
+    log_info "All CLI commands are global via: qiqiclaw <command>"
 }
 
 copy_config_templates() {
