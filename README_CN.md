@@ -37,12 +37,12 @@ git clone https://github.com/xzly111/qiqiclaw.git
 cd qiqiclaw
 
 # 运行安装脚本
-./setup-qiqiclaw.sh
+curl -fsSL https://raw.githubusercontent.com/xzly111/qiqiclaw/main/scripts/install.sh | bash
 
 # 重新加载 shell 配置
 source ~/.bashrc  # 或 source ~/.zshrc
 
-# 启动
+# 启动交互界面
 qiqiclaw
 ```
 
@@ -168,7 +168,7 @@ qiqiclaw --help
 
 ### 配置 API 密钥
 
-编辑 `~/.qiqiclaw/.env` 文件添加你的 API 密钥：
+编辑 `~/.hermes/.env` 文件添加你的 API 密钥：
 
 ```bash
 # OpenRouter
@@ -225,7 +225,7 @@ docker build -t qiqiclaw .
 
 # 运行容器
 docker run -it --rm \
-  -v ~/.qiqiclaw:/root/.qiqiclaw \
+  -v ~/.hermes:/root/.hermes \
   -e OPENROUTER_API_KEY=your_key \
   qiqiclaw
 
@@ -299,13 +299,13 @@ python -m pytest tests/hermes_cli/test_auth.py -v
    ```bash
    # 检查环境变量
    qiqiclaw config env-path
-   cat ~/.qiqiclaw/.env
+   cat ~/.hermes/.env
    ```
 
 4. **网关无法启动**
    ```bash
    # 查看日志
-   tail -f ~/.qiqiclaw/logs/gateway.log
+   tail -f ~/.hermes/logs/gateway.log
    
    # 重启网关
    qiqiclaw gateway restart

@@ -10,10 +10,18 @@ from pathlib import Path
 
 def _main() -> None:
     script_dir = Path(__file__).resolve().parent
-    project_config = script_dir / ".qiqiclaw"
+    venv_python = script_dir / "venv" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
+    if venv_python.exists() and Path(sys.executable).resolve() != venv_python.resolve():
+        os.execv(str(venv_python), [str(venv_python), str(Path(__file__).resolve()), *sys.argv[1:]])
 
-    os.environ.setdefault("QIQICLAW_HOME", str(project_config))
-    os.environ.setdefault("HERMES_HOME", str(project_config))
+    data_home = (
+        os.environ.get("QIQICLAW_HOME")
+        or os.environ.get("HERMES_HOME")
+        or str(Path.home() / ".hermes")
+    )
+
+    os.environ.setdefault("QIQICLAW_HOME", data_home)
+    os.environ.setdefault("HERMES_HOME", data_home)
     os.chdir(script_dir)
 
     from qiqiclaw_cli.main import main

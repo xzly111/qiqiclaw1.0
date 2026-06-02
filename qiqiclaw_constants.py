@@ -47,10 +47,10 @@ def _set_legacy_env(name: str, value: str) -> None:
 
 
 def get_qiqiclaw_home() -> Path:
-    """Return the QiQi Claw home directory (default: ~/.qiqiclaw).
+    """Return the QiQi Claw home directory (default: ~/.hermes).
 
     Reads QIQICLAW_HOME, then HERMES_HOME for backward compatibility, and
-    falls back to ~/.qiqiclaw.
+    falls back to ~/.hermes.
     This is the single source of truth — all other copies should import this.
     """
     for env_name in ("QIQICLAW_HOME", "HERMES_HOME"):
@@ -58,26 +58,26 @@ def get_qiqiclaw_home() -> Path:
         if val:
             return Path(val).expanduser()
 
-    return Path.home() / ".qiqiclaw"
+    return Path.home() / ".hermes"
 
 
 def get_default_qiqiclaw_root() -> Path:
     """Return the root QiQi Claw directory for profile-level operations.
 
-    In standard deployments this is ``~/.qiqiclaw``.
+    In standard deployments this is ``~/.hermes``.
 
     In Docker or custom deployments where ``QIQICLAW_HOME`` points outside
-    ``~/.qiqiclaw`` (e.g. ``/opt/data``), returns ``QIQICLAW_HOME`` directly
+    ``~/.hermes`` (e.g. ``/opt/data``), returns ``QIQICLAW_HOME`` directly
     — that IS the root.
 
     In profile mode where ``QIQICLAW_HOME`` is ``<root>/profiles/<name>``,
     returns ``<root>`` so that ``profile list`` can see all profiles.
-    Works both for standard (``~/.qiqiclaw/profiles/coder``) and Docker
+    Works both for standard (``~/.hermes/profiles/coder``) and Docker
     (``/opt/data/profiles/coder``) layouts.
 
     Import-safe — no dependencies beyond stdlib.
     """
-    native_home = Path.home() / ".qiqiclaw"
+    native_home = Path.home() / ".hermes"
 
     env_home = os.environ.get("QIQICLAW_HOME") or os.environ.get("HERMES_HOME", "")
     if not env_home:
@@ -85,7 +85,7 @@ def get_default_qiqiclaw_root() -> Path:
     env_path = Path(env_home).expanduser()
     try:
         env_path.resolve().relative_to(native_home.resolve())
-        # QIQICLAW_HOME is under ~/.qiqiclaw (normal or profile mode)
+        # QIQICLAW_HOME is under ~/.hermes (normal or profile mode)
         return native_home
     except ValueError:
         pass
@@ -160,12 +160,12 @@ def display_qiqiclaw_home() -> str:
 
     Uses ``~/`` shorthand for readability::
 
-        default:  ``~/.qiqiclaw``
-        profile:  ``~/.qiqiclaw/profiles/coder``
+        default:  ``~/.hermes``
+        profile:  ``~/.hermes/profiles/coder``
         custom:   ``/opt/qiqiclaw-custom``
 
     Use this in **user-facing** print/log messages instead of hardcoding
-    ``~/.qiqiclaw``.  For code that needs a real ``Path``, use
+    ``~/.hermes``.  For code that needs a real ``Path``, use
     :func:`get_qiqiclaw_home` instead.
     """
     home = get_qiqiclaw_home()

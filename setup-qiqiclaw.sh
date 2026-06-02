@@ -333,14 +333,14 @@ else
 fi
 
 # ============================================================================
-# Seed bundled skills into ~/.qiqiclaw/skills/
+# Seed bundled skills into $QIQICLAW_HOME/skills/
 # ============================================================================
 
-HERMES_SKILLS_DIR="${QIQICLAW_HOME:-$HOME/.qiqiclaw}/skills"
+HERMES_SKILLS_DIR="${QIQICLAW_HOME:-${HERMES_HOME:-$HOME/.hermes}}/skills"
 mkdir -p "$HERMES_SKILLS_DIR"
 
 echo ""
-echo "Syncing bundled skills to ~/.qiqiclaw/skills/ ..."
+echo "Syncing bundled skills to $HERMES_SKILLS_DIR ..."
 if "$SCRIPT_DIR/venv/bin/python" "$SCRIPT_DIR/tools/skills_sync.py" 2>/dev/null; then
     echo -e "${GREEN}✓${NC} Skills synced"
 else

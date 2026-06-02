@@ -27,7 +27,7 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 # Prefer a .venv in the current tree, fall back to the main checkout's venv
 # (useful for worktrees where we don't always duplicate the venv).
 VENV=""
-for candidate in "$REPO_ROOT/.venv" "$REPO_ROOT/venv" "$HOME/.qiqiclaw/qiqiclaw/venv"; do
+for candidate in "$REPO_ROOT/.venv" "$REPO_ROOT/venv" "$HOME/.hermes/hermes-agent/venv" "$HOME/.qiqiclaw/qiqiclaw/venv"; do
   if [ -f "$candidate/bin/activate" ]; then
     VENV="$candidate"
     break
@@ -40,6 +40,12 @@ if [ -z "$VENV" ]; then
 fi
 
 PYTHON="$VENV/bin/python"
+
+# ── Ensure pip exists (some uv/venv repair flows leave a Python without pip) ──
+if ! "$PYTHON" -m pip --version >/dev/null 2>&1; then
+  echo "→ bootstrapping pip into $VENV"
+  "$PYTHON" -m ensurepip --upgrade
+fi
 
 # ── Ensure pytest-split is installed (required for shard-equivalent runs) ──
 if ! "$PYTHON" -c "import pytest_split" 2>/dev/null; then

@@ -47,7 +47,7 @@ NODE_VERSION="22"
 
 # FHS-style root install layout (set by resolve_install_layout when applicable):
 #   code at /usr/local/lib/qiqiclaw, command at /usr/local/bin/qiqiclaw,
-#   data still at /root/.qiqiclaw (QIQICLAW_HOME).  Matches Claude Code / Codex CLI
+#   data still at /root/.hermes (QIQICLAW_HOME).  Matches Claude Code / Codex CLI
 #   and keeps Docker bind-mounted /root/ volumes lean.
 ROOT_FHS_LAYOUT=false
 
@@ -99,7 +99,7 @@ while [[ $# -gt 0 ]]; do
             echo "  --skip-setup   Skip interactive setup wizard"
             echo "  --branch NAME  Git branch to install (default: main)"
             echo "  --dir PATH     Installation directory"
-            echo "                   default (non-root):  ~/.qiqiclaw/qiqiclaw"
+            echo "                   default (non-root):  ~/.hermes/hermes-agent"
             echo "                   default (root, Linux): /usr/local/lib/qiqiclaw"
             echo "  --qiqiclaw-home, --HermesHome PATH"
             echo "                   Data directory (default: ~/.hermes, or \$QIQICLAW_HOME/\$HERMES_HOME)"
@@ -110,7 +110,7 @@ while [[ $# -gt 0 ]]; do
             echo "  /usr/local/lib/qiqiclaw and links the command into"
             echo "  /usr/local/bin/qiqiclaw (FHS layout — matches Claude Code / Codex CLI)."
             echo "  Data, config, sessions, and logs still live in \$QIQICLAW_HOME"
-            echo "  (default /root/.qiqiclaw).  This keeps Docker bind-mounted volumes"
+            echo "  (default /root/.hermes).  This keeps Docker bind-mounted volumes"
             echo "  small and ensures the command is on PATH for all shells."
             echo "  Existing installs at \$QIQICLAW_HOME/hermes-agent are preserved in-place."
             exit 0
@@ -301,7 +301,7 @@ detect_os() {
             OS="windows"
             DISTRO="windows"
             log_error "Windows detected. Please use the PowerShell installer:"
-            log_info "  irm https://raw.githubusercontent.com/NousResearch/qiqiclaw/main/scripts/install.ps1 | iex"
+            log_info "  irm https://raw.githubusercontent.com/xzly111/qiqiclaw/main/scripts/install.ps1 | iex"
             exit 1
             ;;
         *)
@@ -570,7 +570,7 @@ install_node() {
         return 0
     fi
 
-    log_info "Extracting to ~/.qiqiclaw/node/..."
+    log_info "Extracting to $QIQICLAW_HOME/node/..."
     if [[ "$tarball_name" == *.tar.xz ]]; then
         tar xf "$tmp_dir/$tarball_name" -C "$tmp_dir"
     else
@@ -587,7 +587,7 @@ install_node() {
         return 0
     fi
 
-    # Place into ~/.qiqiclaw/node/ and symlink binaries to ~/.local/bin/
+    # Place into $QIQICLAW_HOME/node/ and symlink binaries to ~/.local/bin/
     rm -rf "$QIQICLAW_HOME/node"
     mkdir -p "$QIQICLAW_HOME"
     mv "$extracted_dir" "$QIQICLAW_HOME/node"
@@ -602,7 +602,7 @@ install_node() {
 
     local installed_ver
     installed_ver=$("$QIQICLAW_HOME/node/bin/node" --version 2>/dev/null)
-    log_success "Node.js $installed_ver installed to ~/.qiqiclaw/node/"
+    log_success "Node.js $installed_ver installed to $QIQICLAW_HOME/node/"
     HAS_NODE=true
 }
 
@@ -1024,19 +1024,21 @@ setup_path() {
     log_info "Setting up qiqiclaw command..."
 
     if [ "$USE_VENV" = true ]; then
-        HERMES_BIN="$INSTALL_DIR/venv/bin/qiqiclaw"
+        HERMES_BIN="$INSTALL_DIR/qiqiclaw"
     else
-        HERMES_BIN="$(which qiqiclaw 2>/dev/null || echo "")"
+        HERMES_BIN="$INSTALL_DIR/qiqiclaw"
         if [ -z "$HERMES_BIN" ]; then
             log_warn "qiqiclaw not found on PATH after install"
             return 0
         fi
     fi
 
-    # Verify the entry point script was actually generated
+    # Link the project launcher, not the Python console-script entry point.
+    # The launcher re-enters the managed venv and sets the desktop-compatible
+    # .hermes data home before importing qiqiclaw_cli.main.
     if [ ! -x "$HERMES_BIN" ]; then
-        log_warn "qiqiclaw entry point not found at $HERMES_BIN"
-        log_info "This usually means the pip install didn't complete successfully."
+        log_warn "qiqiclaw launcher not found at $HERMES_BIN"
+        log_info "This usually means the repository checkout did not complete successfully."
         if [ "$DISTRO" = "termux" ]; then
             log_info "Try: cd $INSTALL_DIR && python -m pip install -e '.[termux]' -c constraints-termux.txt"
         else
@@ -1172,30 +1174,30 @@ setup_path() {
 copy_config_templates() {
     log_info "Setting up configuration files..."
 
-    # Create ~/.qiqiclaw directory structure (config at top level, code in subdir)
+    # Create the QiQiClaw data directory structure (config at top level, code in subdir)
     mkdir -p "$QIQICLAW_HOME"/{cron,sessions,logs,pairing,hooks,image_cache,audio_cache,memories,skills}
 
-    # Create .env at ~/.qiqiclaw/.env (top level, easy to find)
+    # Create .env at $QIQICLAW_HOME/.env (top level, easy to find)
     if [ ! -f "$QIQICLAW_HOME/.env" ]; then
         if [ -f "$INSTALL_DIR/.env.example" ]; then
             cp "$INSTALL_DIR/.env.example" "$QIQICLAW_HOME/.env"
-            log_success "Created ~/.qiqiclaw/.env from template"
+            log_success "Created $QIQICLAW_HOME/.env from template"
         else
             touch "$QIQICLAW_HOME/.env"
-            log_success "Created ~/.qiqiclaw/.env"
+            log_success "Created $QIQICLAW_HOME/.env"
         fi
     else
-        log_info "~/.qiqiclaw/.env already exists, keeping it"
+        log_info "$QIQICLAW_HOME/.env already exists, keeping it"
     fi
 
-    # Create config.yaml at ~/.qiqiclaw/config.yaml (top level, easy to find)
+    # Create config.yaml at $QIQICLAW_HOME/config.yaml (top level, easy to find)
     if [ ! -f "$QIQICLAW_HOME/config.yaml" ]; then
         if [ -f "$INSTALL_DIR/cli-config.yaml.example" ]; then
             cp "$INSTALL_DIR/cli-config.yaml.example" "$QIQICLAW_HOME/config.yaml"
-            log_success "Created ~/.qiqiclaw/config.yaml from template"
+            log_success "Created $QIQICLAW_HOME/config.yaml from template"
         fi
     else
-        log_info "~/.qiqiclaw/config.yaml already exists, keeping it"
+        log_info "$QIQICLAW_HOME/config.yaml already exists, keeping it"
     fi
 
     # Create SOUL.md if it doesn't exist (global persona file)
@@ -1217,20 +1219,20 @@ This file is loaded fresh each message -- no restart needed.
 Delete the contents (or this file) to use the default personality.
 -->
 SOUL_EOF
-        log_success "Created ~/.qiqiclaw/SOUL.md (edit to customize personality)"
+        log_success "Created $QIQICLAW_HOME/SOUL.md (edit to customize personality)"
     fi
 
-    log_success "Configuration directory ready: ~/.qiqiclaw/"
+    log_success "Configuration directory ready: $QIQICLAW_HOME/"
 
-    # Seed bundled skills into ~/.qiqiclaw/skills/ (manifest-based, one-time per skill)
-    log_info "Syncing bundled skills to ~/.qiqiclaw/skills/ ..."
+    # Seed bundled skills into $QIQICLAW_HOME/skills/ (manifest-based, one-time per skill)
+    log_info "Syncing bundled skills to $QIQICLAW_HOME/skills/ ..."
     if "$INSTALL_DIR/venv/bin/python" "$INSTALL_DIR/tools/skills_sync.py" 2>/dev/null; then
-        log_success "Skills synced to ~/.qiqiclaw/skills/"
+        log_success "Skills synced to $QIQICLAW_HOME/skills/"
     else
         # Fallback: simple directory copy if Python sync fails
         if [ -d "$INSTALL_DIR/skills" ] && [ ! "$(ls -A "$QIQICLAW_HOME/skills/" 2>/dev/null | grep -v '.bundled_manifest')" ]; then
             cp -r "$INSTALL_DIR/skills/"* "$QIQICLAW_HOME/skills/" 2>/dev/null || true
-            log_success "Skills copied to ~/.qiqiclaw/skills/"
+            log_success "Skills copied to $QIQICLAW_HOME/skills/"
         fi
     fi
 }
@@ -1437,7 +1439,7 @@ maybe_start_gateway() {
                     log_warn "Service installed but failed to start. Try: qiqiclaw gateway start"
                 fi
             else
-                log_warn "Systemd install failed. You can start manually: qiqiclaw gateway"
+                log_warn "Systemd install failed. You can start manually: qiqiclaw gateway run --accept-hooks"
             fi
         else
             if [ "$DISTRO" = "termux" ]; then
@@ -1445,17 +1447,17 @@ maybe_start_gateway() {
             else
                 log_info "systemd not available — starting gateway in background..."
             fi
-            nohup $HERMES_CMD gateway > "$QIQICLAW_HOME/logs/gateway.log" 2>&1 &
+            nohup $HERMES_CMD gateway run --accept-hooks > "$QIQICLAW_HOME/logs/gateway.log" 2>&1 &
             GATEWAY_PID=$!
-            log_success "Gateway started (PID $GATEWAY_PID). Logs: ~/.qiqiclaw/logs/gateway.log"
+            log_success "Gateway started (PID $GATEWAY_PID). Logs: $QIQICLAW_HOME/logs/gateway.log"
             log_info "To stop: kill $GATEWAY_PID"
-            log_info "To restart later: qiqiclaw gateway"
+            log_info "To restart later: qiqiclaw gateway start"
             if [ "$DISTRO" = "termux" ]; then
                 log_warn "Android may stop background processes when Termux is suspended or the system reclaims resources."
             fi
         fi
     else
-        log_info "Skipped. Start the gateway later with: qiqiclaw gateway"
+        log_info "Skipped. Start the gateway later with: qiqiclaw gateway start"
     fi
 }
 

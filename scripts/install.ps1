@@ -1373,15 +1373,30 @@ except Exception:
 
 function Set-PathVariable {
     Write-Info "Setting up qiqiclaw command..."
+
+    $launcherCmd = "$InstallDir\qiqiclaw.cmd"
+    $launcherContent = @"
+@echo off
+setlocal
+if not defined QIQICLAW_HOME set "QIQICLAW_HOME=$QiqiclawHome"
+if not defined HERMES_HOME set "HERMES_HOME=%QIQICLAW_HOME%"
+if exist "%~dp0venv\Scripts\python.exe" (
+  set "QIQICLAW_PY=%~dp0venv\Scripts\python.exe"
+) else (
+  set "QIQICLAW_PY=python"
+)
+"%QIQICLAW_PY%" "%~dp0qiqiclaw" %*
+exit /b %ERRORLEVEL%
+"@
+    Set-Content -Path $launcherCmd -Value $launcherContent -Encoding ASCII
+    Write-Success "Created command launcher: $launcherCmd"
+
+    $qiqiclawBin = "$InstallDir"
     
-    if ($NoVenv) {
-        $qiqiclawBin = "$InstallDir"
-    } else {
-        $qiqiclawBin = "$InstallDir\venv\Scripts"
-    }
-    
-    # Add the venv Scripts dir to user PATH so qiqiclaw is globally available
-    # On Windows, the qiqiclaw.exe in venv\Scripts\ has the venv Python baked in
+    # Add the project directory to user PATH so qiqiclaw.cmd is globally available.
+    # The wrapper invokes the project launcher, which re-enters the managed venv
+    # and keeps QIQICLAW_HOME/HERMES_HOME aligned with the desktop-compatible
+    # .hermes data directory.
     $currentPath = [Environment]::GetEnvironmentVariable("Path", "User")
     
     if ($currentPath -notlike "*$qiqiclawBin*") {
@@ -1396,8 +1411,7 @@ function Set-PathVariable {
     }
     
     # Set QIQICLAW_HOME so the Python code finds config/data in the right place.
-    # Only needed on Windows where we install to %LOCALAPPDATA%\qiqiclaw instead
-    # of the Unix default ~/.qiqiclaw
+    # The desktop-compatible default is .hermes, not the upstream ~/.qiqiclaw path.
     $currentQiqiclawHome = [Environment]::GetEnvironmentVariable("QIQICLAW_HOME", "User")
     if (-not $currentQiqiclawHome -or $currentQiqiclawHome -ne $QiqiclawHome) {
         [Environment]::SetEnvironmentVariable("QIQICLAW_HOME", $QiqiclawHome, "User")
@@ -1414,7 +1428,7 @@ function Set-PathVariable {
 function Copy-ConfigTemplates {
     Write-Info "Setting up configuration files..."
     
-    # Create ~/.qiqiclaw directory structure
+    # Create the QiQiClaw data directory structure
     New-Item -ItemType Directory -Force -Path "$QiqiclawHome\cron" | Out-Null
     New-Item -ItemType Directory -Force -Path "$QiqiclawHome\sessions" | Out-Null
     New-Item -ItemType Directory -Force -Path "$QiqiclawHome\logs" | Out-Null
@@ -1432,13 +1446,13 @@ function Copy-ConfigTemplates {
         $examplePath = "$InstallDir\.env.example"
         if (Test-Path $examplePath) {
             Copy-Item $examplePath $envPath
-            Write-Success "Created ~/.qiqiclaw/.env from template"
+            Write-Success "Created $QiqiclawHome\.env from template"
         } else {
             New-Item -ItemType File -Force -Path $envPath | Out-Null
-            Write-Success "Created ~/.qiqiclaw/.env"
+            Write-Success "Created $QiqiclawHome\.env"
         }
     } else {
-        Write-Info "~/.qiqiclaw/.env already exists, keeping it"
+        Write-Info "$QiqiclawHome\.env already exists, keeping it"
     }
     
     # Create config.yaml
@@ -1447,10 +1461,10 @@ function Copy-ConfigTemplates {
         $examplePath = "$InstallDir\cli-config.yaml.example"
         if (Test-Path $examplePath) {
             Copy-Item $examplePath $configPath
-            Write-Success "Created ~/.qiqiclaw/config.yaml from template"
+            Write-Success "Created $QiqiclawHome\config.yaml from template"
         }
     } else {
-        Write-Info "~/.qiqiclaw/config.yaml already exists, keeping it"
+        Write-Info "$QiqiclawHome\config.yaml already exists, keeping it"
     }
     
     # Create SOUL.md if it doesn't exist (global persona file).
@@ -1483,25 +1497,25 @@ Delete the contents (or this file) to use the default personality.
 "@
         $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
         [System.IO.File]::WriteAllText($soulPath, $soulContent, $utf8NoBom)
-        Write-Success "Created ~/.qiqiclaw/SOUL.md (edit to customize personality)"
+        Write-Success "Created $QiqiclawHome\SOUL.md (edit to customize personality)"
     }
     
-    Write-Success "Configuration directory ready: ~/.qiqiclaw/"
+    Write-Success "Configuration directory ready: $QiqiclawHome"
     
-    # Seed bundled skills into ~/.qiqiclaw/skills/ (manifest-based, one-time per skill)
-    Write-Info "Syncing bundled skills to ~/.qiqiclaw/skills/ ..."
+    # Seed bundled skills into $QiqiclawHome\skills\ (manifest-based, one-time per skill)
+    Write-Info "Syncing bundled skills to $QiqiclawHome\skills\ ..."
     $pythonExe = "$InstallDir\venv\Scripts\python.exe"
     if (Test-Path $pythonExe) {
         try {
             & $pythonExe "$InstallDir\tools\skills_sync.py" 2>$null
-            Write-Success "Skills synced to ~/.qiqiclaw/skills/"
+            Write-Success "Skills synced to $QiqiclawHome\skills\"
         } catch {
             # Fallback: simple directory copy
             $bundledSkills = "$InstallDir\skills"
             $userSkills = "$QiqiclawHome\skills"
             if ((Test-Path $bundledSkills) -and -not (Get-ChildItem $userSkills -Exclude '.bundled_manifest' -ErrorAction SilentlyContinue)) {
                 Copy-Item -Path "$bundledSkills\*" -Destination $userSkills -Recurse -Force -ErrorAction SilentlyContinue
-                Write-Success "Skills copied to ~/.qiqiclaw/skills/"
+                Write-Success "Skills copied to $QiqiclawHome\skills\"
             }
         }
     }
@@ -1726,7 +1740,7 @@ function Install-NodeDeps {
 
 function Install-PlatformSdks {
     # Ensure messaging-platform SDKs matching tokens the user added to
-    # ~/.qiqiclaw/.env are importable.  Two problems this solves:
+    # $QiqiclawHome\.env entries are importable. Two problems this solves:
     #
     # 1. The tiered `uv pip install` cascade above can fall through to a
     #    lower tier when the first fails (common when RL git deps choke),
@@ -1876,9 +1890,12 @@ function Start-GatewayIfConfigured {
 
     if (-not $hasMessaging) { return }
 
-    $qiqiclawCmd = "$InstallDir\venv\Scripts\qiqiclaw.exe"
+    $qiqiclawCmd = "$InstallDir\qiqiclaw.cmd"
     if (-not (Test-Path $qiqiclawCmd)) {
-        $qiqiclawCmd = "qiqiclaw"
+        $qiqiclawCmd = "$InstallDir\venv\Scripts\qiqiclaw.exe"
+        if (-not (Test-Path $qiqiclawCmd)) {
+            $qiqiclawCmd = "qiqiclaw"
+        }
     }
 
     # If WhatsApp is enabled but not yet paired, run foreground for QR scan
@@ -1916,7 +1933,7 @@ function Start-GatewayIfConfigured {
     # services on the build agent, etc.).  Treat it like the user declined.
     if ($NonInteractive) {
         Write-Info "Skipping gateway autostart prompt (non-interactive)."
-        Write-Info "Start the gateway later with: qiqiclaw gateway"
+        Write-Info "Start the gateway later with: qiqiclaw gateway start"
         return
     }
 
@@ -1926,7 +1943,7 @@ function Start-GatewayIfConfigured {
         Write-Info "Starting gateway in background..."
         try {
             $logFile = "$QiqiclawHome\logs\gateway.log"
-            Start-Process -FilePath $qiqiclawCmd -ArgumentList "gateway" `
+            Start-Process -FilePath $qiqiclawCmd -ArgumentList @("gateway", "run", "--accept-hooks") `
                 -RedirectStandardOutput $logFile `
                 -RedirectStandardError "$QiqiclawHome\logs\gateway-error.log" `
                 -WindowStyle Hidden
@@ -1934,10 +1951,10 @@ function Start-GatewayIfConfigured {
             Write-Info "Logs: $logFile"
             Write-Info "To stop: close the gateway process from Task Manager"
         } catch {
-            Write-Warn "Failed to start gateway. Run manually: qiqiclaw gateway"
+            Write-Warn "Failed to start gateway. Run manually: qiqiclaw gateway run --accept-hooks"
         }
     } else {
-        Write-Info "Skipped. Start the gateway later with: qiqiclaw gateway"
+        Write-Info "Skipped. Start the gateway later with: qiqiclaw gateway start"
     }
 }
 
