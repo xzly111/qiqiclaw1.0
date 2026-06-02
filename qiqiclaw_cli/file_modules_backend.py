@@ -197,9 +197,8 @@ class FileModuleBackend:
                 html = index_path.read_text(encoding="utf-8")
                 token_script = (
                     f'<script>window.__QIQICLAW_SESSION_TOKEN__="{session_token}";'
-                    f'window.__HERMES_SESSION_TOKEN__="{session_token}";'
                     f"window.__QIQICLAW_DASHBOARD_EMBEDDED_CHAT__={chat_js};"
-                    f"window.__HERMES_DASHBOARD_EMBEDDED_CHAT__={chat_js};</script>"
+                    f"</script>"
                 )
                 html = html.replace("</head>", f"{token_script}</head>", 1)
                 return HTMLResponse(

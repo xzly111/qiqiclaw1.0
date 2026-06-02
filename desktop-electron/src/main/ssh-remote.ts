@@ -1012,7 +1012,7 @@ export async function sshSetConfigValue(
   await sshWriteFile(config, configPath, updated);
 }
 
-export function sshGetHermesHome(_config: SshConfig, profile?: string): string {
+export function sshGetQiqiclawHome(_config: SshConfig, profile?: string): string {
   if (profile && profile !== "default") return `~/.hermes/profiles/${profile}`;
   return "~/.hermes";
 }
@@ -1440,12 +1440,11 @@ export async function sshDeleteProfile(
 
 // ── Gateway ───────────────────────────────────────────────────────────────────
 //
-// In SSH mode the remote gateway may be owned by a systemd unit. New
-// QiQiClaw installs use `qiqiclaw-gateway.service`; legacy Hermes installs
-// may still use `hermes.service`. Starting our own detached gateway beside
-// either unit can strand it in a restart crash-loop (issue #285), so gateway
-// lifecycle commands prefer systemd when a unit exists and only fall back to
-// an unmanaged CLI start when no unit is installed.
+// In SSH mode the remote gateway may be owned by a systemd unit. QiQiClaw
+// installs use `qiqiclaw-gateway.service`. Starting our own detached gateway
+// beside that unit can strand it in a restart crash-loop (issue #285), so
+// gateway lifecycle commands prefer systemd when the unit exists and only
+// fall back to an unmanaged CLI start when no unit is installed.
 
 /**
  * Shell tests that succeed when a systemd gateway unit file is
@@ -1454,13 +1453,9 @@ export async function sshDeleteProfile(
  * fall back to the plain (`nohup` / pidfile) path.
  */
 const SYSTEMD_QIQICLAW_UNIT = "qiqiclaw-gateway.service";
-const SYSTEMD_HERMES_UNIT = "hermes.service";
 const SYSTEMD_QIQICLAW_UNIT_TEST =
   `systemctl list-unit-files ${SYSTEMD_QIQICLAW_UNIT} 2>/dev/null | ` +
   "grep -q '^qiqiclaw-gateway\\.service'";
-const SYSTEMD_HERMES_UNIT_TEST =
-  `systemctl list-unit-files ${SYSTEMD_HERMES_UNIT} 2>/dev/null | ` +
-  "grep -q '^hermes\\.service'";
 
 function systemdStart(unit: string): string {
   return (
@@ -1485,8 +1480,6 @@ export function buildGatewayStartCommand(): string {
   return (
     `if ${SYSTEMD_QIQICLAW_UNIT_TEST}; then ` +
     `${systemdStart(SYSTEMD_QIQICLAW_UNIT)}; ` +
-    `elif ${SYSTEMD_HERMES_UNIT_TEST}; then ` +
-    `${systemdStart(SYSTEMD_HERMES_UNIT)}; ` +
     `else ` +
     `(nohup ${buildRemoteHermesCmd(["gateway", "start"])} > $HOME/.hermes/gateway.log 2>&1 &); ` +
     `fi`
@@ -1503,8 +1496,6 @@ export function buildGatewayStopCommand(): string {
   return (
     `if ${SYSTEMD_QIQICLAW_UNIT_TEST}; then ` +
     `${systemdStop(SYSTEMD_QIQICLAW_UNIT)}; ` +
-    `elif ${SYSTEMD_HERMES_UNIT_TEST}; then ` +
-    `${systemdStop(SYSTEMD_HERMES_UNIT)}; ` +
     `else ` +
     `${buildRemoteHermesCmd(["gateway", "stop"], " 2>/dev/null")} || ` +
     `(if [ -f $HOME/.hermes/gateway.pid ]; then ` +
@@ -1524,8 +1515,6 @@ export function buildGatewayStatusCommand(): string {
   return (
     `if ${SYSTEMD_QIQICLAW_UNIT_TEST}; then ` +
     `systemctl is-active ${SYSTEMD_QIQICLAW_UNIT} 2>/dev/null || true; ` +
-    `elif ${SYSTEMD_HERMES_UNIT_TEST}; then ` +
-    `systemctl is-active ${SYSTEMD_HERMES_UNIT} 2>/dev/null || true; ` +
     `else ` +
     `if [ -f $HOME/.hermes/gateway.pid ]; then ` +
     `pid=$(python3 -c "import json,sys; d=json.load(open('$HOME/.hermes/gateway.pid')); print(d.get('pid',d) if isinstance(d,dict) else d)" 2>/dev/null || cat $HOME/.hermes/gateway.pid); ` +

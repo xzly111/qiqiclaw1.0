@@ -33,7 +33,7 @@ async function importConfigWithHome(
   home: string,
 ): Promise<typeof import("../src/main/config")> {
   vi.resetModules();
-  process.env.HERMES_HOME = home;
+  process.env.QIQICLAW_HOME = home;
   return await import("../src/main/config");
 }
 
@@ -42,7 +42,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  delete process.env.HERMES_HOME;
+  delete process.env.QIQICLAW_HOME;
   vi.resetModules();
   rmSync(TEST_DIR, { recursive: true, force: true });
 });

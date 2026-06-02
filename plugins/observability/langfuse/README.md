@@ -39,11 +39,11 @@ qiqiclaw chat -q "hello"              # then check Langfuse for a "QiQi claw tur
 ## Optional tuning
 
 ```bash
-HERMES_LANGFUSE_ENV=production       # environment tag
-HERMES_LANGFUSE_RELEASE=v1.0.0       # release tag
-HERMES_LANGFUSE_SAMPLE_RATE=0.5      # sample 50% of traces
-HERMES_LANGFUSE_MAX_CHARS=12000      # max chars per field (default: 12000)
-HERMES_LANGFUSE_DEBUG=true           # verbose plugin logging
+QIQICLAW_LANGFUSE_ENV=production       # environment tag
+QIQICLAW_LANGFUSE_RELEASE=v1.0.0       # release tag
+QIQICLAW_LANGFUSE_SAMPLE_RATE=0.5      # sample 50% of traces
+QIQICLAW_LANGFUSE_MAX_CHARS=12000      # max chars per field (default: 12000)
+QIQICLAW_LANGFUSE_DEBUG=true           # verbose plugin logging
 ```
 
 ## Disable

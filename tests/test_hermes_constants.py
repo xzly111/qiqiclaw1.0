@@ -15,33 +15,30 @@ class TestGetQiqiclawHome:
 
     def test_defaults_to_qiqiclaw_home_under_user_home(self, tmp_path, monkeypatch):
         monkeypatch.delenv("QIQICLAW_HOME", raising=False)
-        monkeypatch.delenv("HERMES_HOME", raising=False)
         monkeypatch.setattr(Path, "home", lambda: tmp_path)
-        assert get_qiqiclaw_home() == tmp_path / ".qiqiclaw"
+        assert get_qiqiclaw_home() == tmp_path / ".hermes"
 
     def test_qiqiclaw_home_env_wins(self, tmp_path, monkeypatch):
         custom = tmp_path / "custom"
-        legacy = tmp_path / "legacy"
         monkeypatch.setenv("QIQICLAW_HOME", str(custom))
-        monkeypatch.setenv("HERMES_HOME", str(legacy))
         assert get_qiqiclaw_home() == custom
 
-    def test_hermes_home_env_is_legacy_fallback(self, tmp_path, monkeypatch):
-        legacy = tmp_path / "legacy"
+    def test_hermes_home_env_is_ignored(self, tmp_path, monkeypatch):
+        ignored = tmp_path / "legacy"
         monkeypatch.delenv("QIQICLAW_HOME", raising=False)
-        monkeypatch.setenv("HERMES_HOME", str(legacy))
-        assert get_qiqiclaw_home() == legacy
+        monkeypatch.setenv("HERMES_HOME", str(ignored))
+        monkeypatch.setattr(Path, "home", lambda: tmp_path)
+        assert get_qiqiclaw_home() == tmp_path / ".hermes"
 
 
 class TestGetDefaultHermesRoot:
     """Tests for get_default_hermes_root() — Docker/custom deployment awareness."""
 
     def test_no_qiqiclaw_home_returns_native(self, tmp_path, monkeypatch):
-        """When QIQICLAW_HOME is not set, returns ~/.qiqiclaw."""
+        """When QIQICLAW_HOME is not set, returns ~/.hermes."""
         monkeypatch.delenv("QIQICLAW_HOME", raising=False)
-        monkeypatch.delenv("HERMES_HOME", raising=False)
         monkeypatch.setattr(Path, "home", lambda: tmp_path)
-        assert get_default_hermes_root() == tmp_path / ".qiqiclaw"
+        assert get_default_hermes_root() == tmp_path / ".hermes"
 
     def test_qiqiclaw_home_is_native(self, tmp_path, monkeypatch):
         """When QIQICLAW_HOME = ~/.qiqiclaw, returns ~/.qiqiclaw."""

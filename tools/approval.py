@@ -82,7 +82,7 @@ def get_current_session_key(default: str = "default") -> str:
     if session_key:
         return session_key
     from gateway.session_context import get_session_env
-    return get_session_env("HERMES_SESSION_KEY", default)
+    return get_session_env("QIQICLAW_SESSION_KEY", default)
 
 # Sensitive write targets that should trigger approval even when referenced
 # via shell expansions like $HOME or $QIQICLAW_HOME.
@@ -667,7 +667,7 @@ def prompt_dangerous_approval(command: str, description: str,
         print("\n      ✗ Cancelled")
         return "deny"
     finally:
-        if "HERMES_SPINNER_PAUSE" in os.environ:
+        if "QIQICLAW_SPINNER_PAUSE" in os.environ:
             del_legacy_env("SPINNER_PAUSE")
         print()
         sys.stdout.flush()

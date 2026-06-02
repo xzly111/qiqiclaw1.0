@@ -39,7 +39,7 @@ class TestYoloMode:
     def test_dangerous_command_blocked_normally(self, monkeypatch):
         """Without yolo mode, dangerous commands in interactive mode require approval."""
         monkeypatch.setenv("QIQICLAW_INTERACTIVE", "1")
-        monkeypatch.setenv("HERMES_SESSION_KEY", "test-session")
+        monkeypatch.setenv("QIQICLAW_SESSION_KEY", "test-session")
         monkeypatch.delenv("QIQICLAW_YOLO_MODE", raising=False)
         monkeypatch.delenv("QIQICLAW_GATEWAY_SESSION", raising=False)
         monkeypatch.delenv("QIQICLAW_EXEC_ASK", raising=False)
@@ -58,7 +58,7 @@ class TestYoloMode:
         """With QIQICLAW_YOLO_MODE, dangerous (non-hardline) commands are auto-approved."""
         monkeypatch.setenv("QIQICLAW_YOLO_MODE", "1")
         monkeypatch.setenv("QIQICLAW_INTERACTIVE", "1")
-        monkeypatch.setenv("HERMES_SESSION_KEY", "test-session")
+        monkeypatch.setenv("QIQICLAW_SESSION_KEY", "test-session")
 
         # Use a dangerous-but-not-hardline command so we're testing the yolo
         # bypass, not the hardline floor.  `rm -rf /` is now hardline-blocked
@@ -117,7 +117,7 @@ class TestYoloMode:
         """Empty string for QIQICLAW_YOLO_MODE should not trigger bypass."""
         monkeypatch.setenv("QIQICLAW_YOLO_MODE", "")
         monkeypatch.setenv("QIQICLAW_INTERACTIVE", "1")
-        monkeypatch.setenv("HERMES_SESSION_KEY", "test-session")
+        monkeypatch.setenv("QIQICLAW_SESSION_KEY", "test-session")
 
         # Empty string is falsy in Python, so getenv("QIQICLAW_YOLO_MODE") returns ""
         # which is falsy — bypass should NOT activate
@@ -130,7 +130,7 @@ class TestYoloMode:
         """False-like env strings must not silently enable YOLO bypass."""
         monkeypatch.setenv("QIQICLAW_YOLO_MODE", value)
         monkeypatch.setenv("QIQICLAW_INTERACTIVE", "1")
-        monkeypatch.setenv("HERMES_SESSION_KEY", "test-session")
+        monkeypatch.setenv("QIQICLAW_SESSION_KEY", "test-session")
 
         result = check_dangerous_command(
             "rm -rf /tmp/stuff",

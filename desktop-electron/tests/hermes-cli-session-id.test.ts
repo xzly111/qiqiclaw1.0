@@ -129,14 +129,13 @@ vi.mock("child_process", () => ({
 }));
 
 vi.mock("../src/main/installer", () => ({
-  HERMES_HOME: TEST_HOME,
-  HERMES_PYTHON: process.execPath,
-  HERMES_REPO: TEST_REPO,
+  QIQICLAW_HOME: TEST_HOME,
+  QIQICLAW_PYTHON: process.execPath,
+  QIQICLAW_REPO: TEST_REPO,
   buildQiqiclawEnv: (extra: Record<string, string> = {}) => ({
     ...process.env,
     PATH: process.env.PATH || "",
     HOME: TEST_HOME,
-    HERMES_HOME: TEST_HOME,
     QIQICLAW_HOME: TEST_HOME,
     ...extra,
   }),

@@ -16,8 +16,8 @@ Model / provider selection mirrors `qiqiclaw chat`:
     - If only --provider given, error out (ambiguous — caller must pick a model).
 
 Env var fallbacks (used when the corresponding arg is not passed):
-    - HERMES_INFERENCE_MODEL
-    - HERMES_INFERENCE_PROVIDER  (already read by resolve_runtime_provider)
+    - QIQICLAW_INFERENCE_MODEL
+    - QIQICLAW_INFERENCE_PROVIDER  (already read by resolve_runtime_provider)
 """
 
 from __future__ import annotations
@@ -132,10 +132,10 @@ def run_oneshot(
 
     Args:
         prompt: The user message to send.
-        model: Optional model override. Falls back to HERMES_INFERENCE_MODEL
+        model: Optional model override. Falls back to QIQICLAW_INFERENCE_MODEL
             env var, then config.yaml's model.default / model.model.
         provider: Optional provider override. Falls back to
-            HERMES_INFERENCE_PROVIDER env var, then config.yaml's model.provider,
+            QIQICLAW_INFERENCE_PROVIDER env var, then config.yaml's model.provider,
             then "auto".
         toolsets: Optional comma-separated string or iterable of toolsets.
 
@@ -156,7 +156,7 @@ def run_oneshot(
     env_model_early = _legacy_env("INFERENCE_MODEL", "").strip()
     if provider and not ((model or "").strip() or env_model_early):
         sys.stderr.write(
-            "qiqiclaw -z: --provider requires --model (or HERMES_INFERENCE_MODEL). "
+            "qiqiclaw -z: --provider requires --model (or QIQICLAW_INFERENCE_MODEL). "
             "Pass both explicitly, or neither to use your configured defaults.\n"
         )
         return 2
@@ -302,7 +302,7 @@ def _run_agent(
         #                the tool's built-in "not available" error
         #   - sudo password prompt → terminal_tool gates on
         #                QIQICLAW_INTERACTIVE which we never set
-        #   - shell-hook approval → auto-approved via HERMES_ACCEPT_HOOKS=1
+        #   - shell-hook approval → auto-approved via QIQICLAW_ACCEPT_HOOKS=1
         #                (set above); also falls back to deny on non-tty
         #   - dangerous-command approval → bypassed via QIQICLAW_YOLO_MODE=1
         #   - skill secret capture → returns gracefully when no callback set

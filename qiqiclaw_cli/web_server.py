@@ -74,8 +74,9 @@ app = FastAPI(title="QiQi claw", version=__version__)
 _SESSION_TOKEN = secrets.token_urlsafe(32)
 _SESSION_HEADER_NAME = "X-QiQi-Claw-Session-Token"
 
-# In-browser Chat tab (/chat, /api/pty, …).  Off unless ``qiqiclaw dashboard --tui``
-# or HERMES_DASHBOARD_TUI=1.  Set from :func:`start_server`.
+# In-browser Chat tab (/chat, /api/pty, ...). Off unless
+# ``qiqiclaw dashboard --tui`` or QIQICLAW_DASHBOARD_TUI=1.
+# Set from :func:`start_server`.
 _DASHBOARD_EMBEDDED_CHAT_ENABLED = True
 
 # QiQiClaw file-module API prefixes. These local file/app/processor/adapter
@@ -3027,7 +3028,7 @@ def _resolve_chat_argv(
     function to inject a tiny fake command (``cat``, ``sh -c 'printf …'``)
     so nothing has to build Node or the TUI bundle.
 
-    Session resume is propagated via the ``HERMES_TUI_RESUME`` env var —
+    Session resume is propagated via the ``QIQICLAW_TUI_RESUME`` env var —
     matching what ``qiqiclaw_cli.main._launch_tui`` does for the CLI path.
     Appending ``--resume <id>`` to argv doesn't work because ``ui-tui`` does
     not parse its argv.
@@ -3043,7 +3044,7 @@ def _resolve_chat_argv(
     env.setdefault("NODE_ENV", "production")
 
     if resume:
-        env["HERMES_TUI_RESUME"] = resume
+        env["QIQICLAW_TUI_RESUME"] = resume
 
     if sidecar_url:
         env["HERMES_TUI_SIDECAR_URL"] = sidecar_url
@@ -3329,9 +3330,8 @@ def mount_spa(application: FastAPI):
         chat_js = "true" if _DASHBOARD_EMBEDDED_CHAT_ENABLED else "false"
         token_script = (
             f'<script>window.__QIQICLAW_SESSION_TOKEN__="{_SESSION_TOKEN}";'
-            f'window.__HERMES_SESSION_TOKEN__="{_SESSION_TOKEN}";'
             f"window.__QIQICLAW_DASHBOARD_EMBEDDED_CHAT__={chat_js};"
-            f"window.__HERMES_DASHBOARD_EMBEDDED_CHAT__={chat_js};</script>"
+            f"</script>"
         )
         html = html.replace("</head>", f"{token_script}</head>", 1)
         return HTMLResponse(
@@ -3678,7 +3678,7 @@ def _discover_dashboard_plugins() -> list:
     Checks three plugin sources (same as qiqiclaw_cli.plugins):
     1. User plugins:    ~/.qiqiclaw/plugins/<name>/dashboard/manifest.json
     2. Bundled plugins: <repo>/plugins/<name>/dashboard/manifest.json  (memory/, etc.)
-    3. Project plugins: ./.qiqiclaw/plugins/  (only if HERMES_ENABLE_PROJECT_PLUGINS)
+    3. Project plugins: ./.qiqiclaw/plugins/  (only if QIQICLAW_ENABLE_PROJECT_PLUGINS)
     """
     plugins = []
     seen_names: set = set()
@@ -3971,9 +3971,8 @@ def _mount_file_modules():
                 chat_js = "true" if _DASHBOARD_EMBEDDED_CHAT_ENABLED else "false"
                 token_script = (
                     f'<script>window.__QIQICLAW_SESSION_TOKEN__="{_SESSION_TOKEN}";'
-                    f'window.__HERMES_SESSION_TOKEN__="{_SESSION_TOKEN}";'
                     f"window.__QIQICLAW_DASHBOARD_EMBEDDED_CHAT__={chat_js};"
-                    f"window.__HERMES_DASHBOARD_EMBEDDED_CHAT__={chat_js};</script>"
+                    f"</script>"
                 )
                 html = html.replace("</head>", f"{token_script}</head>", 1)
                 return HTMLResponse(

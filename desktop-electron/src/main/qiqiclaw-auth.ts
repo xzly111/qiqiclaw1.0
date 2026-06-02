@@ -1,7 +1,7 @@
 import { spawn, type ChildProcess } from "child_process";
 import {
-  HERMES_PYTHON,
-  HERMES_REPO,
+  QIQICLAW_PYTHON,
+  QIQICLAW_REPO,
   hermesCliArgs,
   buildQiqiclawEnv,
 } from "./installer";
@@ -111,8 +111,8 @@ export function runHermesAuthLogin(
 
     let proc: ChildProcess;
     try {
-      proc = spawn(HERMES_PYTHON, hermesCliArgs(subArgs), {
-        cwd: HERMES_REPO,
+      proc = spawn(QIQICLAW_PYTHON, hermesCliArgs(subArgs), {
+        cwd: QIQICLAW_REPO,
         env: buildQiqiclawEnv({ TERM: "dumb" }),
         stdio: ["ignore", "pipe", "pipe"],
         ...HIDDEN_SUBPROCESS_OPTIONS,

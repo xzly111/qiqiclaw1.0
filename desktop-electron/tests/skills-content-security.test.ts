@@ -15,9 +15,9 @@ const { TEST_HOME, TEST_REPO } = vi.hoisted(() => {
 });
 
 vi.mock("../src/main/installer", () => ({
-  HERMES_HOME: TEST_HOME,
-  HERMES_REPO: TEST_REPO,
-  HERMES_PYTHON: "python",
+  QIQICLAW_HOME: TEST_HOME,
+  QIQICLAW_REPO: TEST_REPO,
+  QIQICLAW_PYTHON: "python",
   hermesCliArgs: (args: string[] = []) => args,
   getEnhancedPath: () => "",
 }));

@@ -16,12 +16,10 @@ def _main() -> None:
 
     data_home = (
         os.environ.get("QIQICLAW_HOME")
-        or os.environ.get("HERMES_HOME")
         or str(Path.home() / ".hermes")
     )
 
     os.environ.setdefault("QIQICLAW_HOME", data_home)
-    os.environ.setdefault("HERMES_HOME", data_home)
     os.chdir(script_dir)
 
     from qiqiclaw_cli.main import main

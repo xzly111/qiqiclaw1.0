@@ -35,11 +35,10 @@ const { spawnSpy, fakeProcs } = vi.hoisted(() => {
 });
 
 vi.mock("../src/main/installer", () => ({
-  HERMES_PYTHON: "/usr/bin/python3",
-  HERMES_REPO: "/tmp/hermes-repo",
-  HERMES_HOME: "/tmp/hermes-home",
+  QIQICLAW_PYTHON: "/usr/bin/python3",
+  QIQICLAW_REPO: "/tmp/hermes-repo",
+  QIQICLAW_HOME: "/tmp/hermes-home",
   buildQiqiclawEnv: (extra: Record<string, string> = {}) => ({
-    HERMES_HOME: "/tmp/hermes-home",
     QIQICLAW_HOME: "/tmp/hermes-home",
     PATH: process.env.PATH || "",
     ...extra,

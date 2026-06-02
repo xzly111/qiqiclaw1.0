@@ -18,7 +18,7 @@ const { TEST_HOME, DB_PATH } = vi.hoisted(() => {
 });
 
 vi.mock("../src/main/installer", () => ({
-  HERMES_HOME: TEST_HOME,
+  QIQICLAW_HOME: TEST_HOME,
 }));
 
 // Simulate better-sqlite3 faithfully: readonly connections reject writes
@@ -388,7 +388,7 @@ describe("deleteSession", () => {
   });
 
   it("returns early when the database file does not exist", () => {
-    // No DB seeded — HERMES_HOME/state.db doesn't exist
+    // No DB seeded — QIQICLAW_HOME/state.db doesn't exist
     expect(() => deleteSession("any-session")).not.toThrow();
   });
 });

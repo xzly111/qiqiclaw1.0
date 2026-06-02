@@ -94,13 +94,13 @@ def test_cached_sudo_password_isolated_by_session_key(monkeypatch):
     monkeypatch.delenv("SUDO_PASSWORD", raising=False)
     monkeypatch.delenv("QIQICLAW_INTERACTIVE", raising=False)
 
-    monkeypatch.setenv("HERMES_SESSION_KEY", "session-a")
+    monkeypatch.setenv("QIQICLAW_SESSION_KEY", "session-a")
     terminal_tool._set_cached_sudo_password("alpha-pass")
 
-    monkeypatch.setenv("HERMES_SESSION_KEY", "session-b")
+    monkeypatch.setenv("QIQICLAW_SESSION_KEY", "session-b")
     assert terminal_tool._get_cached_sudo_password() == ""
 
-    monkeypatch.setenv("HERMES_SESSION_KEY", "session-a")
+    monkeypatch.setenv("QIQICLAW_SESSION_KEY", "session-a")
     assert terminal_tool._get_cached_sudo_password() == "alpha-pass"
 
 

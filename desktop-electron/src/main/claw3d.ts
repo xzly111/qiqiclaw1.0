@@ -9,17 +9,17 @@ import {
 import { join, win32 } from "path";
 import { homedir } from "os";
 import { createConnection } from "net";
-import { getEnhancedPath, HERMES_HOME } from "./installer";
+import { getEnhancedPath, QIQICLAW_HOME } from "./installer";
 import { stripAnsi, safeWriteFile } from "./utils";
 import { getApiServerKey, getConnectionConfig, getModelConfig } from "./config";
 import http from "http";
 
-const HERMES_OFFICE_REPO = "https://github.com/fathah/qiqiclaw-office";
-const HERMES_OFFICE_DIR = join(HERMES_HOME, "qiqiclaw-office");
-const DEV_PID_FILE = join(HERMES_HOME, "claw3d-dev.pid");
-const ADAPTER_PID_FILE = join(HERMES_HOME, "claw3d-adapter.pid");
-const PORT_FILE = join(HERMES_HOME, "claw3d-port");
-const WS_URL_FILE = join(HERMES_HOME, "claw3d-ws-url");
+const QIQICLAW_OFFICE_REPO = "https://github.com/fathah/qiqiclaw-office";
+const QIQICLAW_OFFICE_DIR = join(QIQICLAW_HOME, "qiqiclaw-office");
+const DEV_PID_FILE = join(QIQICLAW_HOME, "claw3d-dev.pid");
+const ADAPTER_PID_FILE = join(QIQICLAW_HOME, "claw3d-adapter.pid");
+const PORT_FILE = join(QIQICLAW_HOME, "claw3d-port");
+const WS_URL_FILE = join(QIQICLAW_HOME, "claw3d-ws-url");
 const DEFAULT_PORT = 3000;
 const DEFAULT_WS_URL = "ws://localhost:18789";
 const CLAW3D_SETTINGS_DIR = join(homedir(), ".openclaw", "claw3d");
@@ -257,7 +257,7 @@ function resolveOfficeModel(): string {
 
 /**
  * Build the `.env` QiQiClaw Desktop writes into the qiqiclaw-office directory.
- * Exported so the contents (notably `HERMES_MODEL`, issue #256) can be
+ * Exported so the contents (notably `QIQICLAW_MODEL`, issue #256) can be
  * unit tested without a live Office install.
  */
 export function buildOfficeEnv(opts: {
@@ -273,10 +273,10 @@ export function buildOfficeEnv(opts: {
     `NEXT_PUBLIC_GATEWAY_URL=${opts.url}`,
     `CLAW3D_GATEWAY_URL=${opts.url}`,
     `CLAW3D_GATEWAY_TOKEN=${opts.apiKey}`,
-    `HERMES_API_KEY=${opts.apiKey}`,
-    `HERMES_ADAPTER_PORT=18789`,
-    `HERMES_MODEL=${opts.model || "hermes"}`,
-    `HERMES_AGENT_NAME=QiQiClaw`,
+    `QIQICLAW_API_KEY=${opts.apiKey}`,
+    `QIQICLAW_ADAPTER_PORT=18789`,
+    `QIQICLAW_MODEL=${opts.model || "deepseek-chat"}`,
+    `QIQICLAW_AGENT_NAME=QiQiClaw`,
     "",
   ].join("\n");
 }
@@ -316,8 +316,8 @@ function writeClaw3dSettings(wsUrl?: string): void {
 
   // Write .env in claw3d directory
   try {
-    if (existsSync(HERMES_OFFICE_DIR)) {
-      const envPath = join(HERMES_OFFICE_DIR, ".env");
+    if (existsSync(QIQICLAW_OFFICE_DIR)) {
+      const envPath = join(QIQICLAW_OFFICE_DIR, ".env");
       safeWriteFile(
         envPath,
         buildOfficeEnv({
@@ -448,8 +448,8 @@ function probeHttp(url: string, timeoutMs = 1500): Promise<boolean> {
 }
 
 export async function getClaw3dStatus(): Promise<Claw3dStatus> {
-  const cloned = existsSync(join(HERMES_OFFICE_DIR, "package.json"));
-  const installed = existsSync(join(HERMES_OFFICE_DIR, "node_modules"));
+  const cloned = existsSync(join(QIQICLAW_OFFICE_DIR, "package.json"));
+  const installed = existsSync(join(QIQICLAW_OFFICE_DIR, "node_modules"));
   const port = getSavedPort();
   const devRunning = isDevServerRunning();
   // Only check port conflict when dev server is NOT running
@@ -592,15 +592,15 @@ export async function setupClaw3d(
   const git = resolveCommand("git", env.PATH);
 
   // Step 1: Clone (or pull if already cloned)
-  const cloned = existsSync(join(HERMES_OFFICE_DIR, "package.json"));
+  const cloned = existsSync(join(QIQICLAW_OFFICE_DIR, "package.json"));
 
   if (!cloned) {
     emit(1, "Cloning Claw3D repository...", "Cloning from GitHub...\n");
     await new Promise<void>((resolve, reject) => {
       const gitClone = createCommandInvocation(git, [
         "clone",
-        HERMES_OFFICE_REPO,
-        HERMES_OFFICE_DIR,
+        QIQICLAW_OFFICE_REPO,
+        QIQICLAW_OFFICE_DIR,
       ]);
       const proc = spawn(gitClone.command, gitClone.args, {
         cwd: homedir(),
@@ -638,7 +638,7 @@ export async function setupClaw3d(
     await new Promise<void>((resolve) => {
       const gitPull = createCommandInvocation(git, ["pull", "--ff-only"]);
       const proc = spawn(gitPull.command, gitPull.args, {
-        cwd: HERMES_OFFICE_DIR,
+        cwd: QIQICLAW_OFFICE_DIR,
         env,
         stdio: ["ignore", "pipe", "pipe"],
         windowsHide: true,
@@ -666,7 +666,7 @@ export async function setupClaw3d(
 
   await new Promise<void>((resolve, reject) => {
     const proc = spawn(npm.command, npm.args, {
-      cwd: HERMES_OFFICE_DIR,
+      cwd: QIQICLAW_OFFICE_DIR,
       env,
       stdio: ["ignore", "pipe", "pipe"],
       windowsHide: true,
@@ -725,7 +725,7 @@ function killProcessTree(proc: ChildProcess): void {
 
 export function startDevServer(): boolean {
   if (isDevServerRunning()) return true;
-  if (!existsSync(join(HERMES_OFFICE_DIR, "node_modules"))) return false;
+  if (!existsSync(join(QIQICLAW_OFFICE_DIR, "node_modules"))) return false;
 
   devServerError = "";
   devServerLogs = "";
@@ -735,13 +735,13 @@ export function startDevServer(): boolean {
     PATH: getEnhancedPath(),
     HOME: homedir(),
     TERM: "dumb",
-    HERMES_API_KEY: getApiServerKey(),
+    QIQICLAW_API_KEY: getApiServerKey(),
     PORT: String(port),
   };
   const node = resolveCommand("node", env.PATH);
   const devScript = createClaw3dScriptInvocation("dev", node.command);
   const proc = spawn(devScript.command, devScript.args, {
-    cwd: HERMES_OFFICE_DIR,
+    cwd: QIQICLAW_OFFICE_DIR,
     env,
     stdio: ["ignore", "pipe", "pipe"],
     detached: true,
@@ -806,19 +806,19 @@ export function stopDevServer(): void {
 
 export function startAdapter(): boolean {
   if (isAdapterRunning()) return true;
-  if (!existsSync(join(HERMES_OFFICE_DIR, "node_modules"))) return false;
+  if (!existsSync(join(QIQICLAW_OFFICE_DIR, "node_modules"))) return false;
 
   adapterError = "";
   adapterLogs = "";
-  // The hermes-gateway-adapter authenticates to the QiQiClaw gateway with
-  // `Authorization: Bearer ${HERMES_API_KEY}`. Without it, a gateway that
+  // The qiqiclaw-office adapter authenticates to the QiQiClaw gateway with
+  // `Authorization: Bearer ${QIQICLAW_API_KEY}`. Without it, a gateway that
   // has an API_SERVER_KEY configured rejects the Office chat with HTTP 401.
   const env = {
     ...process.env,
     PATH: getEnhancedPath(),
     HOME: homedir(),
     TERM: "dumb",
-    HERMES_API_KEY: getApiServerKey(),
+    QIQICLAW_API_KEY: getApiServerKey(),
   };
   const node = resolveCommand("node", env.PATH);
   const adapterScript = createClaw3dScriptInvocation(
@@ -826,7 +826,7 @@ export function startAdapter(): boolean {
     node.command,
   );
   const proc = spawn(adapterScript.command, adapterScript.args, {
-    cwd: HERMES_OFFICE_DIR,
+    cwd: QIQICLAW_OFFICE_DIR,
     env,
     stdio: ["ignore", "pipe", "pipe"],
     detached: true,
@@ -888,7 +888,7 @@ export function stopAdapter(): void {
 }
 
 export function startAll(): { success: boolean; error?: string } {
-  if (!existsSync(join(HERMES_OFFICE_DIR, "node_modules"))) {
+  if (!existsSync(join(QIQICLAW_OFFICE_DIR, "node_modules"))) {
     return {
       success: false,
       error: "Claw3D is not installed. Please install it first.",

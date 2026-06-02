@@ -2067,14 +2067,14 @@ def _default_spawn(task: Task, workspace: str) -> Optional[int]:
     prompt = f"work kanban task {task.id}"
     env = dict(os.environ)
     if task.tenant:
-        env["HERMES_TENANT"] = task.tenant
-    env["HERMES_KANBAN_TASK"] = task.id
-    env["HERMES_KANBAN_WORKSPACE"] = workspace
-    # HERMES_PROFILE is the author the kanban_comment tool defaults to.
+        env["QIQICLAW_TENANT"] = task.tenant
+    env["QIQICLAW_KANBAN_TASK"] = task.id
+    env["QIQICLAW_KANBAN_WORKSPACE"] = workspace
+    # QIQICLAW_PROFILE is the author the kanban_comment tool defaults to.
     # `qiqiclaw -p <assignee>` activates the profile, but the env var is
     # what the tool reads — set it explicitly here so comments are
     # attributed correctly regardless of how the child loads config.
-    env["HERMES_PROFILE"] = task.assignee
+    env["QIQICLAW_PROFILE"] = task.assignee
 
     cmd = [
         "qiqiclaw",

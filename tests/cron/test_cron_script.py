@@ -523,9 +523,9 @@ class TestRunJobEnvVarCleanup:
         """Origin env vars must be cleaned up even if run_job fails early."""
         # Ensure env vars are clean before test
         for key in (
-            "HERMES_SESSION_PLATFORM",
-            "HERMES_SESSION_CHAT_ID",
-            "HERMES_SESSION_CHAT_NAME",
+            "QIQICLAW_SESSION_PLATFORM",
+            "QIQICLAW_SESSION_CHAT_ID",
+            "QIQICLAW_SESSION_CHAT_NAME",
         ):
             monkeypatch.delenv(key, raising=False)
 
@@ -552,6 +552,6 @@ class TestRunJobEnvVarCleanup:
             pass
 
         # Verify env vars were cleaned up by the finally block
-        assert os.environ.get("HERMES_SESSION_PLATFORM") is None
-        assert os.environ.get("HERMES_SESSION_CHAT_ID") is None
-        assert os.environ.get("HERMES_SESSION_CHAT_NAME") is None
+        assert os.environ.get("QIQICLAW_SESSION_PLATFORM") is None
+        assert os.environ.get("QIQICLAW_SESSION_CHAT_ID") is None
+        assert os.environ.get("QIQICLAW_SESSION_CHAT_NAME") is None

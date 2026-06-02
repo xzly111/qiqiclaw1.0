@@ -112,7 +112,7 @@ describe("Legacy APIs preserved (backward compat)", () => {
     "setEnv",
     "getConfig",
     "setConfig",
-    "getHermesHome",
+    "getQiqiclawHome",
     "getModelConfig",
     "setModelConfig",
     // Chat

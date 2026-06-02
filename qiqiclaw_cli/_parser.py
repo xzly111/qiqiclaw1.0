@@ -116,7 +116,7 @@ def build_top_level_parser():
         default=None,
         help=(
             "此次调用的模型覆盖（例如 anthropic/claude-sonnet-4.6）。"
-            "适用于 -z/--oneshot 和 --tui。也可通过 HERMES_INFERENCE_MODEL 环境变量设置。"
+            "适用于 -z/--oneshot 和 --tui。也可通过 QIQICLAW_INFERENCE_MODEL 环境变量设置。"
         ),
     )
     _inherited_flag(
@@ -125,7 +125,7 @@ def build_top_level_parser():
         default=None,
         help=(
             "此次调用的提供商覆盖（例如 openrouter、anthropic）。"
-            "适用于 -z/--oneshot 和 --tui。也可通过 HERMES_INFERENCE_PROVIDER 环境变量设置。"
+            "适用于 -z/--oneshot 和 --tui。也可通过 QIQICLAW_INFERENCE_PROVIDER 环境变量设置。"
         ),
     )
     parser.add_argument(
@@ -173,7 +173,7 @@ def build_top_level_parser():
         default=False,
         help=(
             "自动批准 config.yaml 中声明的任何未见过的 shell 钩子，"
-            "无需 TTY 提示。等同于 HERMES_ACCEPT_HOOKS=1 或 "
+            "无需 TTY 提示。等同于 QIQICLAW_ACCEPT_HOOKS=1 或 "
             "config.yaml 中的 hooks_auto_accept: true。用于无法提示的 CI/无头运行。"
         ),
     )
@@ -310,7 +310,7 @@ def build_top_level_parser():
         default=argparse.SUPPRESS,
         help=(
             "自动批准 config.yaml 中声明的任何未见过的 shell 钩子，"
-            "无需 TTY 提示（另请参阅 HERMES_ACCEPT_HOOKS 环境变量和 "
+            "无需 TTY 提示（另请参阅 QIQICLAW_ACCEPT_HOOKS 环境变量和 "
             "config.yaml 中的 hooks_auto_accept:）。"
         ),
     )

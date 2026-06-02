@@ -22,8 +22,8 @@ import {
   verifyInstall,
   runInstall,
   inspectInstallTarget,
-  validateHermesHome,
-  setHermesHomeOverride,
+  validateQiqiclawHome,
+  setQiqiclawHomeOverride,
   getHermesVersion,
   clearVersionCache,
   runHermesDoctor,
@@ -91,7 +91,7 @@ import {
   setEnvValue,
   getConfigValue,
   setConfigValue,
-  getHermesHome,
+  getQiqiclawHome,
   getModelConfig,
   setModelConfig,
   getCredentialPool,
@@ -197,7 +197,7 @@ import {
   sshSetEnvValue,
   sshGetConfigValue,
   sshSetConfigValue,
-  sshGetHermesHome,
+  sshGetQiqiclawHome,
   sshGetModelConfig,
   sshSetModelConfig,
   sshListSessions,
@@ -432,16 +432,16 @@ function setupIPC(): void {
 
   // Pre-install inspection + "use an existing installation" (issue #272).
   ipcMain.handle("inspect-install-target", () => inspectInstallTarget());
-  ipcMain.handle("validate-hermes-home", (_event, dir: string) =>
-    validateHermesHome(dir),
+  ipcMain.handle("validate-qiqiclaw-home", (_event, dir: string) =>
+    validateQiqiclawHome(dir),
   );
-  ipcMain.handle("adopt-hermes-home", (_event, dir: string) => {
-    if (!validateHermesHome(dir)) return false;
-    // Persist the choice only. HERMES_HOME is resolved once at module
+  ipcMain.handle("adopt-qiqiclaw-home", (_event, dir: string) => {
+    if (!validateQiqiclawHome(dir)) return false;
+    // Persist the choice only. QIQICLAW_HOME is resolved once at module
     // load, so the override takes effect on the next launch — the renderer
     // asks the user to restart. (An app-driven relaunch is unreliable
     // under the dev server, which is torn down with the process.)
-    setHermesHomeOverride(dir);
+    setQiqiclawHomeOverride(dir);
     return true;
   });
   ipcMain.handle("quit-app", () => app.quit());
@@ -596,11 +596,11 @@ function setupIPC(): void {
     },
   );
 
-  ipcMain.handle("get-hermes-home", (_event, profile?: string) => {
+  ipcMain.handle("get-qiqiclaw-home", (_event, profile?: string) => {
     const conn = getConnectionConfig();
     if (conn.mode === "ssh" && conn.ssh)
-      return sshGetHermesHome(conn.ssh, profile);
-    return getHermesHome(profile);
+      return sshGetQiqiclawHome(conn.ssh, profile);
+    return getQiqiclawHome(profile);
   });
 
   ipcMain.handle("get-model-config", (_event, profile?: string) => {

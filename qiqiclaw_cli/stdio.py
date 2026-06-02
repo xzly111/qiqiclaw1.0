@@ -189,7 +189,7 @@ def _augment_path_with_known_tools() -> None:
 
     Fixes the "User PATH was just updated but my process can't see it" gap on
     Windows.  When install.ps1 runs, it adds entries like
-    ``%LOCALAPPDATA%\\qiqiclaw\\git\\bin`` to the User PATH via
+    ``%USERPROFILE%\\.hermes\\git\\bin`` to the User PATH via
     ``SetEnvironmentVariable(..., "User")``.  That write propagates to newly
     *spawned* processes only -- already-running shells (including the one the
     user invokes ``qiqiclaw`` from right after install) retain their old PATH.
@@ -210,34 +210,40 @@ def _augment_path_with_known_tools() -> None:
 
     import shutil as _shutil
 
+    user_profile = os.environ.get("USERPROFILE", "")
     local_appdata = os.environ.get("LOCALAPPDATA", "")
-    if not local_appdata:
-        return
+    qiqiclaw_home = os.environ.get("QIQICLAW_HOME") or (
+        os.path.join(user_profile, ".hermes") if user_profile else ""
+    )
 
     # Known tool dirs installed by scripts/install.ps1.  Kept in sync with
     # the PATH entries that installer adds to User scope -- the two lists
     # should match so this prefill fully mirrors what a fresh shell would
     # see on next launch.
     candidate_dirs = [
-        os.path.join(local_appdata, "qiqiclaw", "git", "cmd"),
-        os.path.join(local_appdata, "qiqiclaw", "git", "bin"),
-        os.path.join(local_appdata, "qiqiclaw", "git", "usr", "bin"),
+        os.path.join(qiqiclaw_home, "git", "cmd") if qiqiclaw_home else "",
+        os.path.join(qiqiclaw_home, "git", "bin") if qiqiclaw_home else "",
+        os.path.join(qiqiclaw_home, "git", "usr", "bin") if qiqiclaw_home else "",
         # QiQi Claw venv Scripts directory -- host of the qiqiclaw.exe shim itself,
         # also where any pip-installed console scripts land.  Usually already
         # on PATH when the user invokes qiqiclaw, but harmless to include.
-        os.path.join(local_appdata, "qiqiclaw", "qiqiclaw-agent", "venv", "Scripts"),
+        os.path.join(qiqiclaw_home, "hermes-agent", "venv", "Scripts")
+        if qiqiclaw_home
+        else "",
         # WinGet packages directory -- where ``winget install`` drops CLI
         # shims by default (ripgrep lands here as rg.exe).  Covers the case
         # of a system-Git install + ripgrep-via-winget that isn't yet on
         # the spawning shell's PATH.
-        os.path.join(local_appdata, "Microsoft", "WinGet", "Links"),
+        os.path.join(local_appdata, "Microsoft", "WinGet", "Links")
+        if local_appdata
+        else "",
     ]
 
     existing = os.environ.get("PATH", "")
     existing_lower = {p.lower() for p in existing.split(os.pathsep) if p}
     prepend = []
     for d in candidate_dirs:
-        if os.path.isdir(d) and d.lower() not in existing_lower:
+        if d and os.path.isdir(d) and d.lower() not in existing_lower:
             prepend.append(d)
 
     if prepend:

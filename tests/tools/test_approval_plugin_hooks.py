@@ -26,7 +26,7 @@ def isolated_session(monkeypatch):
     """Give each test a fresh session_key and clean approval-state."""
     session_key = "test:session:approval_hooks"
     token = set_current_session_key(session_key)
-    monkeypatch.setenv("HERMES_SESSION_KEY", session_key)
+    monkeypatch.setenv("QIQICLAW_SESSION_KEY", session_key)
     # Make sure we don't skip guards via yolo / approvals.mode=off
     monkeypatch.delenv("QIQICLAW_YOLO_MODE", raising=False)
     try:

@@ -193,7 +193,7 @@ def load_cli_config() -> Dict[str, Any]:
     Environment variables take precedence over config file values.
     Returns default values if no config file exists.
 
-    If HERMES_IGNORE_USER_CONFIG=1 is set (via ``qiqiclaw chat --ignore-user-config``),
+    If QIQICLAW_IGNORE_USER_CONFIG=1 is set (via ``qiqiclaw chat --ignore-user-config``),
     the user config at ``~/.qiqiclaw/config.yaml`` is skipped entirely and only the
     built-in defaults plus the project-level ``cli-config.yaml`` (if any) are used.
     Credentials in ``.env`` are still loaded — this flag only suppresses

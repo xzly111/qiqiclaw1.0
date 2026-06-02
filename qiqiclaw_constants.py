@@ -13,50 +13,38 @@ from pathlib import Path
 
 
 def _legacy_env(name: str, default: str | None = None) -> str | None:
-    """Resolve an env var with automatic HERMES_ fallback.
+    """Resolve a QiQiClaw-prefixed environment variable.
 
-    Checks ``QIQICLAW_{name}`` first, then ``HERMES_{name}``, then *default*.
-    This allows users to use either the new ``QIQICLAW_`` prefix or the
-    legacy ``HERMES_`` prefix for all QiQi claw configuration env vars.
+    Checks ``QIQICLAW_{name}``, then *default*.
 
     Example::
 
         timeout = _legacy_env("API_TIMEOUT", "1800")
-        # Tries: QIQICLAW_API_TIMEOUT → HERMES_API_TIMEOUT → "1800"
+        # Tries: QIQICLAW_API_TIMEOUT -> "1800"
     """
-    val = os.getenv(f"QIQICLAW_{name}")
-    if val is not None:
-        return val
-    return os.getenv(f"HERMES_{name}", default)
+    return os.getenv(f"QIQICLAW_{name}", default)
 
 
 def _set_legacy_env(name: str, value: str) -> None:
-    """Set an env var under both QIQICLAW_ and HERMES_ prefixes.
-
-    This ensures subprocesses and legacy code that reads either prefix
-    will see the value. Use this instead of raw ``os.environ["HERMES_XXX"] =``
-    assignments.
+    """Set a QiQiClaw-prefixed env var.
 
     Example::
 
         _set_legacy_env("QUIET", "1")
-        # Sets both QIQICLAW_QUIET=1 and HERMES_QUIET=1
+        # Sets QIQICLAW_QUIET=1
     """
     os.environ[f"QIQICLAW_{name}"] = value
-    os.environ[f"HERMES_{name}"] = value
 
 
 def get_qiqiclaw_home() -> Path:
     """Return the QiQi Claw home directory (default: ~/.hermes).
 
-    Reads QIQICLAW_HOME, then HERMES_HOME for backward compatibility, and
-    falls back to ~/.hermes.
+    Reads QIQICLAW_HOME and falls back to ~/.hermes.
     This is the single source of truth — all other copies should import this.
     """
-    for env_name in ("QIQICLAW_HOME", "HERMES_HOME"):
-        val = os.environ.get(env_name, "").strip()
-        if val:
-            return Path(val).expanduser()
+    val = os.environ.get("QIQICLAW_HOME", "").strip()
+    if val:
+        return Path(val).expanduser()
 
     return Path.home() / ".hermes"
 
@@ -79,7 +67,7 @@ def get_default_qiqiclaw_root() -> Path:
     """
     native_home = Path.home() / ".hermes"
 
-    env_home = os.environ.get("QIQICLAW_HOME") or os.environ.get("HERMES_HOME", "")
+    env_home = os.environ.get("QIQICLAW_HOME", "")
     if not env_home:
         return native_home
     env_path = Path(env_home).expanduser()
@@ -105,9 +93,9 @@ def get_optional_skills_dir(default: Path | None = None) -> Path:
     """Return the optional-skills directory, honoring package-manager wrappers.
 
     Packaged installs may ship ``optional-skills`` outside the Python package
-    tree and expose it via ``QIQICLAW_OPTIONAL_SKILLS`` or ``HERMES_OPTIONAL_SKILLS``.
+    tree and expose it via ``QIQICLAW_OPTIONAL_SKILLS``.
     """
-    override = os.getenv("QIQICLAW_OPTIONAL_SKILLS") or os.getenv("HERMES_OPTIONAL_SKILLS", "")
+    override = os.getenv("QIQICLAW_OPTIONAL_SKILLS", "")
     override = override.strip()
     if override:
         return Path(override)
@@ -192,7 +180,7 @@ def get_subprocess_home() -> str | None:
     Activation is directory-based: if the ``home/`` subdirectory doesn't
     exist, returns ``None`` and behavior is unchanged.
     """
-    qiqiclaw_home = os.getenv("QIQICLAW_HOME") or os.getenv("HERMES_HOME")
+    qiqiclaw_home = os.getenv("QIQICLAW_HOME")
     if not qiqiclaw_home:
         return None
     profile_home = os.path.join(qiqiclaw_home, "home")

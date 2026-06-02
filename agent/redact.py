@@ -57,7 +57,7 @@ _SENSITIVE_BODY_KEYS = frozenset({
 })
 
 # Snapshot at import time so runtime env mutations (e.g. LLM-generated
-# `export HERMES_REDACT_SECRETS=true`) cannot enable/disable redaction
+# `export QIQICLAW_REDACT_SECRETS=true`) cannot enable/disable redaction
 # mid-session. Secret redaction is opt-in unless config/env explicitly enables it.
 _REDACT_ENABLED = _legacy_env("REDACT_SECRETS", "").lower() in ("1", "true", "yes", "on")
 

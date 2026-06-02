@@ -469,5 +469,5 @@ class ToolContext:
             logger.debug("Browser cleanup for task %s: %s", self.task_id, e)
         finally:
             if _prev_quiet is None:
-                os.environ.pop("HERMES_QUIET", None)
+                os.environ.pop("QIQICLAW_QUIET", None)
             else:_set_legacy_env("QUIET", _prev_quiet)

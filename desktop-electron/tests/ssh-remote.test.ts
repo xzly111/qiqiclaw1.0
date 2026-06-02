@@ -137,7 +137,7 @@ describe("ssh Hermes command quoting", () => {
 });
 
 describe("ssh gateway commands (issue #285)", () => {
-  it("detects qiqiclaw and legacy systemd gateway units before acting", () => {
+  it("detects the qiqiclaw systemd gateway unit before acting", () => {
     for (const cmd of [
       buildGatewayStartCommand(),
       buildGatewayStopCommand(),
@@ -146,7 +146,7 @@ describe("ssh gateway commands (issue #285)", () => {
       expect(cmd).toContain(
         "systemctl list-unit-files qiqiclaw-gateway.service",
       );
-      expect(cmd).toContain("systemctl list-unit-files hermes.service");
+      expect(cmd).not.toContain("systemctl list-unit-files hermes.service");
       expect(cmd.indexOf("if ")).toBeLessThan(cmd.indexOf("else"));
     }
   });
@@ -155,8 +155,8 @@ describe("ssh gateway commands (issue #285)", () => {
     const cmd = buildGatewayStartCommand();
     expect(cmd).toContain("systemctl start qiqiclaw-gateway.service");
     expect(cmd).toContain("sudo -n systemctl start qiqiclaw-gateway.service");
-    expect(cmd).toContain("systemctl start hermes.service");
-    expect(cmd).toContain("sudo -n systemctl start hermes.service");
+    expect(cmd).not.toContain("systemctl start hermes.service");
+    expect(cmd).not.toContain("sudo -n systemctl start hermes.service");
     // The nohup fallback must live in the else branch — never alongside
     // systemd, where it would strand the unit in a restart crash-loop.
     expect(cmd).toContain("nohup bash -c");
@@ -168,7 +168,7 @@ describe("ssh gateway commands (issue #285)", () => {
   it("stop routes through systemd, else QiQiClaw CLI gateway stop", () => {
     const cmd = buildGatewayStopCommand();
     expect(cmd).toContain("systemctl stop qiqiclaw-gateway.service");
-    expect(cmd).toContain("systemctl stop hermes.service");
+    expect(cmd).not.toContain("systemctl stop hermes.service");
     expect(cmd).toContain("gateway");
     expect(cmd).toContain("stop");
     expect(systemdBranch(cmd)).not.toContain("gateway stop");
@@ -178,7 +178,7 @@ describe("ssh gateway commands (issue #285)", () => {
   it("status reports the systemd unit state when managed", () => {
     const cmd = buildGatewayStatusCommand();
     expect(cmd).toContain("systemctl is-active qiqiclaw-gateway.service");
-    expect(cmd).toContain("systemctl is-active hermes.service");
+    expect(cmd).not.toContain("systemctl is-active hermes.service");
     expect(cmd).toContain("gateway.pid");
     expect(systemdBranch(cmd)).not.toContain("gateway.pid");
   });

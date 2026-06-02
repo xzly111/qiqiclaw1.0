@@ -4,8 +4,8 @@ import { join } from "path";
 import { execFile } from "child_process";
 import {
   buildQiqiclawEnv,
-  HERMES_HOME,
-  HERMES_PYTHON,
+  QIQICLAW_HOME,
+  QIQICLAW_PYTHON,
   hermesCliArgs,
 } from "./installer";
 import { profileHome } from "./utils";
@@ -156,10 +156,10 @@ function runCronCommand(
 
   return new Promise((resolve) => {
     execFile(
-      HERMES_PYTHON,
+      QIQICLAW_PYTHON,
       cliArgs,
       {
-        cwd: join(HERMES_HOME, "hermes-agent"),
+        cwd: join(QIQICLAW_HOME, "hermes-agent"),
         env: buildQiqiclawEnv({ TERM: "dumb" }),
         timeout: 15000,
         ...HIDDEN_SUBPROCESS_OPTIONS,

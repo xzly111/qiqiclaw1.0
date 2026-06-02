@@ -3,8 +3,8 @@ import { join } from "path";
 import { promises as fs } from "fs";
 import { existsSync } from "fs";
 import {
-  HERMES_HOME,
-  HERMES_PYTHON,
+  QIQICLAW_HOME,
+  QIQICLAW_PYTHON,
   buildQiqiclawEnv,
   hermesCliArgs,
 } from "./installer";
@@ -17,7 +17,7 @@ import {
 } from "./utils";
 import { HIDDEN_SUBPROCESS_OPTIONS } from "./process-options";
 
-const PROFILES_DIR = join(HERMES_HOME, "profiles");
+const PROFILES_DIR = join(QIQICLAW_HOME, "profiles");
 
 export interface ProfileInfo {
   name: string;
@@ -113,7 +113,7 @@ export async function listProfiles(): Promise<ProfileInfo[]> {
   const activeName = await getActiveProfileName();
   const profiles: ProfileInfo[] = [];
 
-  // Default profile is HERMES_HOME itself
+  // Default profile is QIQICLAW_HOME itself
   const [
     defaultConfig,
     defaultHasEnv,
@@ -121,16 +121,16 @@ export async function listProfiles(): Promise<ProfileInfo[]> {
     defaultSkills,
     defaultGw,
   ] = await Promise.all([
-    readProfileConfig(HERMES_HOME),
-    fileExists(join(HERMES_HOME, ".env")),
-    fileExists(join(HERMES_HOME, "SOUL.md")),
-    countSkills(HERMES_HOME),
-    isGatewayRunning(HERMES_HOME),
+    readProfileConfig(QIQICLAW_HOME),
+    fileExists(join(QIQICLAW_HOME, ".env")),
+    fileExists(join(QIQICLAW_HOME, "SOUL.md")),
+    countSkills(QIQICLAW_HOME),
+    isGatewayRunning(QIQICLAW_HOME),
   ]);
 
   profiles.push({
     name: "default",
-    path: HERMES_HOME,
+    path: QIQICLAW_HOME,
     isDefault: true,
     isActive: activeName === "default",
     model: defaultConfig.model,
@@ -208,8 +208,8 @@ export function createProfile(
     const args = clone
       ? ["profile", "create", name, "--clone"]
       : ["profile", "create", name];
-    execFileSync(HERMES_PYTHON, hermesCliArgs(args), {
-      cwd: join(HERMES_HOME, "hermes-agent"),
+    execFileSync(QIQICLAW_PYTHON, hermesCliArgs(args), {
+      cwd: join(QIQICLAW_HOME, "hermes-agent"),
       env: buildQiqiclawEnv(),
       stdio: "pipe",
       timeout: 15000,
@@ -235,10 +235,10 @@ export function deleteProfile(name: string): {
 
   try {
     execFileSync(
-      HERMES_PYTHON,
+      QIQICLAW_PYTHON,
       hermesCliArgs(["profile", "delete", name, "--yes"]),
       {
-        cwd: join(HERMES_HOME, "hermes-agent"),
+        cwd: join(QIQICLAW_HOME, "hermes-agent"),
         env: buildQiqiclawEnv(),
         stdio: "pipe",
         timeout: 15000,
@@ -259,8 +259,8 @@ export function setActiveProfile(name: string): void {
   }
 
   try {
-    execFileSync(HERMES_PYTHON, hermesCliArgs(["profile", "use", name]), {
-      cwd: join(HERMES_HOME, "hermes-agent"),
+    execFileSync(QIQICLAW_PYTHON, hermesCliArgs(["profile", "use", name]), {
+      cwd: join(QIQICLAW_HOME, "hermes-agent"),
       env: buildQiqiclawEnv(),
       stdio: "pipe",
       timeout: 10000,

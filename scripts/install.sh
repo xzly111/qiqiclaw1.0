@@ -28,15 +28,13 @@ BOLD='\033[1m'
 # Configuration
 REPO_URL_SSH="git@github.com:xzly111/qiqiclaw.git"
 REPO_URL_HTTPS="https://github.com/xzly111/qiqiclaw.git"
-# Desktop first-stage compatibility: keep the legacy ~/.hermes data root so
-# the current Electron app can find HERMES_HOME/hermes-agent/hermes without a
-# broad path migration.
-QIQICLAW_HOME="${QIQICLAW_HOME:-${HERMES_HOME:-$HOME/.hermes}}"
+# QiQiClaw keeps its data and managed checkout under ~/.hermes by default.
+QIQICLAW_HOME="${QIQICLAW_HOME:-$HOME/.hermes}"
 # INSTALL_DIR is resolved AFTER arg parsing and OS detection so we can pick an
 # FHS-style layout for root installs.  Track whether the user gave us an
 # explicit directory — if so we never override it.
-if [ -n "${HERMES_INSTALL_DIR:-}" ]; then
-    INSTALL_DIR="$HERMES_INSTALL_DIR"
+if [ -n "${QIQICLAW_INSTALL_DIR:-}" ]; then
+    INSTALL_DIR="$QIQICLAW_INSTALL_DIR"
     INSTALL_DIR_EXPLICIT=true
 else
     INSTALL_DIR=""
@@ -85,7 +83,7 @@ while [[ $# -gt 0 ]]; do
             INSTALL_DIR_EXPLICIT=true
             shift 2
             ;;
-        --qiqiclaw-home|--HermesHome)
+        --qiqiclaw-home|--QiqiclawHome)
             QIQICLAW_HOME="$2"
             shift 2
             ;;
@@ -101,8 +99,8 @@ while [[ $# -gt 0 ]]; do
             echo "  --dir PATH     Installation directory"
             echo "                   default (non-root):  ~/.hermes/hermes-agent"
             echo "                   default (root, Linux): /usr/local/lib/qiqiclaw"
-            echo "  --qiqiclaw-home, --HermesHome PATH"
-            echo "                   Data directory (default: ~/.hermes, or \$QIQICLAW_HOME/\$HERMES_HOME)"
+            echo "  --qiqiclaw-home PATH"
+            echo "                   Data directory (default: ~/.hermes, or \$QIQICLAW_HOME)"
             echo "  -h, --help     Show this help"
             echo ""
             echo "Notes:"
@@ -207,7 +205,7 @@ is_termux() {
 #                             (unless a legacy install already exists at
 #                              $QIQICLAW_HOME/hermes-agent — then preserve it)
 #
-# Always no-op when the user set --dir or $HERMES_INSTALL_DIR.
+# Always no-op when the user set --dir or $QIQICLAW_INSTALL_DIR.
 resolve_install_layout() {
     if [ "$INSTALL_DIR_EXPLICIT" = true ]; then
         log_info "Install directory: $INSTALL_DIR (explicit)"
@@ -263,7 +261,7 @@ get_command_link_display_dir() {
     fi
 }
 
-get_hermes_command_path() {
+get_qiqiclaw_command_path() {
     local link_dir
     link_dir="$(get_command_link_dir)"
     if [ -x "$link_dir/qiqiclaw" ]; then
@@ -1024,10 +1022,10 @@ setup_path() {
     log_info "Setting up qiqiclaw command..."
 
     if [ "$USE_VENV" = true ]; then
-        HERMES_BIN="$INSTALL_DIR/qiqiclaw"
+        QIQICLAW_BIN="$INSTALL_DIR/qiqiclaw"
     else
-        HERMES_BIN="$INSTALL_DIR/qiqiclaw"
-        if [ -z "$HERMES_BIN" ]; then
+        QIQICLAW_BIN="$INSTALL_DIR/qiqiclaw"
+        if [ -z "$QIQICLAW_BIN" ]; then
             log_warn "qiqiclaw not found on PATH after install"
             return 0
         fi
@@ -1036,8 +1034,8 @@ setup_path() {
     # Link the project launcher, not the Python console-script entry point.
     # The launcher re-enters the managed venv and sets the desktop-compatible
     # .hermes data home before importing qiqiclaw_cli.main.
-    if [ ! -x "$HERMES_BIN" ]; then
-        log_warn "qiqiclaw launcher not found at $HERMES_BIN"
+    if [ ! -x "$QIQICLAW_BIN" ]; then
+        log_warn "qiqiclaw launcher not found at $QIQICLAW_BIN"
         log_info "This usually means the repository checkout did not complete successfully."
         if [ "$DISTRO" = "termux" ]; then
             log_info "Try: cd $INSTALL_DIR && python -m pip install -e '.[termux]' -c constraints-termux.txt"
@@ -1054,7 +1052,7 @@ setup_path() {
 
     # Create a user-facing shim for the qiqiclaw command.
     mkdir -p "$command_link_dir"
-    ln -sf "$HERMES_BIN" "$command_link_dir/qiqiclaw"
+    ln -sf "$QIQICLAW_BIN" "$command_link_dir/qiqiclaw"
     log_success "Symlinked qiqiclaw → $command_link_display_dir/qiqiclaw"
 
     if [ "$DISTRO" = "termux" ]; then
@@ -1398,8 +1396,8 @@ maybe_start_gateway() {
             log_info "Running 'qiqiclaw whatsapp' to pair via QR code..."
             echo ""
             if prompt_yes_no "Pair WhatsApp now?" "yes"; then
-                HERMES_CMD="$(get_hermes_command_path)"
-                $HERMES_CMD whatsapp || true
+                QIQICLAW_CMD="$(get_qiqiclaw_command_path)"
+                $QIQICLAW_CMD whatsapp || true
             fi
         else
             log_info "WhatsApp pairing skipped (non-interactive). Run 'qiqiclaw whatsapp' to pair."
@@ -1427,13 +1425,13 @@ maybe_start_gateway() {
     fi
 
     if [ "$should_install_gateway" = true ]; then
-        HERMES_CMD="$(get_hermes_command_path)"
+        QIQICLAW_CMD="$(get_qiqiclaw_command_path)"
 
         if [ "$DISTRO" != "termux" ] && command -v systemctl &> /dev/null; then
             log_info "Installing systemd service..."
-            if $HERMES_CMD gateway install 2>/dev/null; then
+            if $QIQICLAW_CMD gateway install 2>/dev/null; then
                 log_success "Gateway service installed"
-                if $HERMES_CMD gateway start 2>/dev/null; then
+                if $QIQICLAW_CMD gateway start 2>/dev/null; then
                     log_success "Gateway started! Your bot is now online."
                 else
                     log_warn "Service installed but failed to start. Try: qiqiclaw gateway start"
@@ -1447,7 +1445,7 @@ maybe_start_gateway() {
             else
                 log_info "systemd not available — starting gateway in background..."
             fi
-            nohup $HERMES_CMD gateway run --accept-hooks > "$QIQICLAW_HOME/logs/gateway.log" 2>&1 &
+            nohup $QIQICLAW_CMD gateway run --accept-hooks > "$QIQICLAW_HOME/logs/gateway.log" 2>&1 &
             GATEWAY_PID=$!
             log_success "Gateway started (PID $GATEWAY_PID). Logs: $QIQICLAW_HOME/logs/gateway.log"
             log_info "To stop: kill $GATEWAY_PID"

@@ -2,28 +2,28 @@ import { describe, expect, it } from "vitest";
 import { buildOfficeEnv } from "../src/main/claw3d";
 
 // QiQiClaw Desktop writes the qiqiclaw-office `.env`. It used to hardcode
-// `HERMES_MODEL=hermes`, so Office ignored the user's configured model
+// `QIQICLAW_MODEL=hermes`, so Office ignored the user's configured model
 // (issue #256). The model is now passed through.
 describe("buildOfficeEnv (issue #256)", () => {
-  it("writes the configured model into HERMES_MODEL", () => {
+  it("writes the configured model into QIQICLAW_MODEL", () => {
     const env = buildOfficeEnv({
       port: 5179,
       url: "ws://127.0.0.1:8642",
       apiKey: "",
       model: "grok-4.3",
     });
-    expect(env).toContain("HERMES_MODEL=grok-4.3");
-    expect(env).not.toContain("HERMES_MODEL=hermes");
+    expect(env).toContain("QIQICLAW_MODEL=grok-4.3");
+    expect(env).not.toContain("QIQICLAW_MODEL=hermes");
   });
 
-  it("falls back to `hermes` when no model is configured", () => {
+  it("falls back to `deepseek-chat` when no model is configured", () => {
     const env = buildOfficeEnv({
       port: 5179,
       url: "ws://x",
       apiKey: "",
       model: "",
     });
-    expect(env).toContain("HERMES_MODEL=hermes");
+    expect(env).toContain("QIQICLAW_MODEL=deepseek-chat");
   });
 
   it("carries the port and gateway URL through", () => {
@@ -38,15 +38,15 @@ describe("buildOfficeEnv (issue #256)", () => {
     expect(env).toContain("CLAW3D_GATEWAY_URL=ws://gw.test");
   });
 
-  it("threads the gateway API key into CLAW3D_GATEWAY_TOKEN and HERMES_API_KEY (#297)", () => {
+  it("threads the gateway API key into CLAW3D_GATEWAY_TOKEN and QIQICLAW_API_KEY (#297)", () => {
     const env = buildOfficeEnv({
       port: 5179,
       url: "ws://x",
       apiKey: "secret-key-123",
-      model: "hermes",
+      model: "deepseek-chat",
     });
     expect(env).toContain("CLAW3D_GATEWAY_TOKEN=secret-key-123");
-    expect(env).toContain("HERMES_API_KEY=secret-key-123");
+    expect(env).toContain("QIQICLAW_API_KEY=secret-key-123");
   });
 
   it("emits empty token/key fields when the gateway has no API_SERVER_KEY", () => {
@@ -54,9 +54,9 @@ describe("buildOfficeEnv (issue #256)", () => {
       port: 5179,
       url: "ws://x",
       apiKey: "",
-      model: "hermes",
+      model: "deepseek-chat",
     });
     expect(env).toContain("CLAW3D_GATEWAY_TOKEN=");
-    expect(env).toContain("HERMES_API_KEY=");
+    expect(env).toContain("QIQICLAW_API_KEY=");
   });
 });

@@ -16,7 +16,7 @@ const { TEST_HOME } = vi.hoisted(() => {
 });
 
 vi.mock("../src/main/installer", () => ({
-  HERMES_HOME: TEST_HOME,
+  QIQICLAW_HOME: TEST_HOME,
 }));
 
 import {

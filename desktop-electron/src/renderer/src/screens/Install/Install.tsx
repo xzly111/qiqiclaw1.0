@@ -13,7 +13,7 @@ interface InstallProgress {
 }
 
 interface InstallTarget {
-  hermesHome: string;
+  qiqiclawHome: string;
   repoPath: string;
   state: "fresh" | "update" | "replace";
 }
@@ -116,12 +116,12 @@ function Install({
     setUseExistingError(null);
     const dir = await window.qiqiclawAPI.selectFolder();
     if (!dir) return;
-    const ok = await window.qiqiclawAPI.validateHermesHome(dir);
+    const ok = await window.qiqiclawAPI.validateQiqiclawHome(dir);
     if (!ok) {
       setUseExistingError(t("install.useExistingInvalid"));
       return;
     }
-    const saved = await window.qiqiclawAPI.adoptHermesHome(dir);
+    const saved = await window.qiqiclawAPI.adoptQiqiclawHome(dir);
     if (saved) {
       setAdopted(true);
     } else {

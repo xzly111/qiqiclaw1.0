@@ -82,7 +82,7 @@ def _add_accept_hooks_flag(parser) -> None:
         default=argparse.SUPPRESS,
         help=(
             "Auto-approve unseen shell hooks without a TTY prompt "
-            "(equivalent to HERMES_ACCEPT_HOOKS=1 / hooks_auto_accept: true)."
+            "(equivalent to QIQICLAW_ACCEPT_HOOKS=1 / hooks_auto_accept: true)."
         ),
     )
 
@@ -193,13 +193,13 @@ from qiqiclaw_cli.env_loader import load_qiqiclaw_dotenv
 
 load_qiqiclaw_dotenv(project_env=PROJECT_ROOT / ".env")
 
-# Bridge security.redact_secrets from config.yaml → HERMES_REDACT_SECRETS env
+# Bridge security.redact_secrets from config.yaml to QIQICLAW_REDACT_SECRETS env
 # var BEFORE hermes_logging imports agent.redact (which snapshots the flag at
 # module-import time). Without this, config.yaml's toggle is ignored because
 # the setup_logging() call below imports agent.redact, which reads the env var
 # exactly once. Env var in .env still wins — this is config.yaml fallback only.
 try:
-    if "HERMES_REDACT_SECRETS" not in os.environ:
+    if "QIQICLAW_REDACT_SECRETS" not in os.environ:
         import yaml as _yaml_early
         _cfg_path = get_qiqiclaw_home() / "config.yaml"
         if _cfg_path.exists():
@@ -999,7 +999,7 @@ def _tui_need_npm_install(root: Path) -> bool:
 
 
 def _find_bundled_tui(tui_dir: Path) -> Optional[Path]:
-    """Directory whose dist/entry.js we should run: HERMES_TUI_DIR first, else repo ui-tui."""
+    """Directory whose dist/entry.js we should run: QIQICLAW_TUI_DIR first, else repo ui-tui."""
     env = _legacy_env("TUI_DIR", None)
     if env:
         p = Path(env)
@@ -1066,7 +1066,7 @@ def _ensure_tui_node() -> None:
     was used (nvm, fnm, proto, brew, or the bundled fallback).
 
     Idempotent no-op when node+npm are already discoverable. Set
-    ``HERMES_SKIP_NODE_BOOTSTRAP=1`` to disable auto-install.
+    ``QIQICLAW_SKIP_NODE_BOOTSTRAP=1`` to disable auto-install.
     """
     if shutil.which("node") and shutil.which("npm"):
         return
@@ -1079,7 +1079,6 @@ def _ensure_tui_node() -> None:
 
     qiqiclaw_home = (
         os.environ.get("QIQICLAW_HOME")
-        or os.environ.get("HERMES_HOME")
         or str(Path.home() / ".hermes")
     )
     try:
@@ -1117,7 +1116,7 @@ def _ensure_tui_node() -> None:
 
 
 def _make_tui_argv(tui_dir: Path, tui_dev: bool) -> tuple[list[str], Path]:
-    """TUI: --dev → tsx src; else node dist (HERMES_TUI_DIR or ui-tui, build when stale)."""
+    """TUI: --dev -> tsx src; else node dist (QIQICLAW_TUI_DIR or ui-tui, build when stale)."""
     _ensure_tui_node()
 
     def _node_bin(bin: str) -> str:
@@ -1131,7 +1130,7 @@ def _make_tui_argv(tui_dir: Path, tui_dev: bool) -> tuple[list[str], Path]:
             sys.exit(1)
         return path
 
-    # pre-built dist + node_modules (nix / full HERMES_TUI_DIR) skips npm.
+    # pre-built dist + node_modules (nix / full QIQICLAW_TUI_DIR) skips npm.
     if not tui_dev:
         ext_dir = _legacy_env("TUI_DIR", None)
         if ext_dir:
@@ -1245,22 +1244,22 @@ def _launch_tui(
         prefix="qiqiclaw-tui-active-session-", suffix=".json"
     )
     os.close(active_session_fd)
-    env["HERMES_TUI_ACTIVE_SESSION_FILE"] = active_session_file
-    env["HERMES_PYTHON_SRC_ROOT"] = os.environ.get(
-        "HERMES_PYTHON_SRC_ROOT", str(PROJECT_ROOT)
+    env["QIQICLAW_TUI_ACTIVE_SESSION_FILE"] = active_session_file
+    env["QIQICLAW_PYTHON_SRC_ROOT"] = os.environ.get(
+        "QIQICLAW_PYTHON_SRC_ROOT", str(PROJECT_ROOT)
     )
-    env.setdefault("HERMES_PYTHON", sys.executable)
-    env.setdefault("HERMES_CWD", os.getcwd())
+    env.setdefault("QIQICLAW_PYTHON", sys.executable)
+    env.setdefault("QIQICLAW_CWD", os.getcwd())
     env.setdefault("NODE_ENV", "development" if tui_dev else "production")
     if model:
-        env["HERMES_MODEL"] = model
-        env["HERMES_INFERENCE_MODEL"] = model
+        env["QIQICLAW_MODEL"] = model
+        env["QIQICLAW_INFERENCE_MODEL"] = model
     if provider:
-        env["HERMES_TUI_PROVIDER"] = provider
-        env["HERMES_INFERENCE_PROVIDER"] = provider
+        env["QIQICLAW_TUI_PROVIDER"] = provider
+        env["QIQICLAW_INFERENCE_PROVIDER"] = provider
     tui_toolsets = _normalize_tui_toolsets(toolsets)
     if tui_toolsets:
-        env["HERMES_TUI_TOOLSETS"] = ",".join(tui_toolsets)
+        env["QIQICLAW_TUI_TOOLSETS"] = ",".join(tui_toolsets)
     # Guarantee an 8GB V8 heap + exposed GC for the TUI. Default node cap is
     # ~1.5–4GB depending on version and can fatal-OOM on long sessions with
     # large transcripts / reasoning blobs. Token-level merge: respect any
@@ -1273,7 +1272,7 @@ def _launch_tui(
         _tokens.append("--expose-gc")
     env["NODE_OPTIONS"] = " ".join(_tokens)
     if resume_session_id:
-        env["HERMES_TUI_RESUME"] = resume_session_id
+        env["QIQICLAW_TUI_RESUME"] = resume_session_id
 
     argv, cwd = _make_tui_argv(tui_dir, tui_dev)
     code: Optional[int] = None
@@ -4041,7 +4040,7 @@ def _model_flow_copilot_acp(config, current_model=""):
     except Exception as exc:
         print(f"  ⚠ {exc}")
         print(
-            "  Set HERMES_COPILOT_ACP_COMMAND or COPILOT_CLI_PATH if Copilot CLI is installed elsewhere."
+            "  Set QIQICLAW_COPILOT_ACP_COMMAND or COPILOT_CLI_PATH if Copilot CLI is installed elsewhere."
         )
         return
 
@@ -8683,7 +8682,7 @@ def main():
     auth_logout.add_argument("provider", help="Provider id")
     auth_spotify = auth_subparsers.add_parser("spotify", help="Authenticate QiQi claw with Spotify via PKCE")
     auth_spotify.add_argument("spotify_action", nargs="?", choices=["login", "status", "logout"], default="login")
-    auth_spotify.add_argument("--client-id", help="Spotify app client_id (or set HERMES_SPOTIFY_CLIENT_ID)")
+    auth_spotify.add_argument("--client-id", help="Spotify app client_id (or set QIQICLAW_SPOTIFY_CLIENT_ID)")
     auth_spotify.add_argument("--redirect-uri", help="Allow-listed localhost redirect URI for your Spotify app")
     auth_spotify.add_argument("--scope", help="Override requested Spotify scopes")
     auth_spotify.add_argument("--no-browser", action="store_true", help="Do not attempt to open the browser automatically")
@@ -10299,7 +10298,7 @@ Examples:
         action="store_true",
         help=(
             "Expose the in-browser Chat tab (embedded `qiqiclaw --tui` via PTY/WebSocket). "
-            "Alternatively set HERMES_DASHBOARD_TUI=1."
+            "Alternatively set QIQICLAW_DASHBOARD_TUI=1."
         ),
     )
     # Lifecycle flags — mutually exclusive with each other and with the

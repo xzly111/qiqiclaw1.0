@@ -37,12 +37,11 @@ vi.mock("child_process", () => ({
 
 vi.mock("../src/main/installer", () => ({
   expectedEnvKeyForModel: () => "",
-  HERMES_PYTHON: "/usr/bin/python3",
-  HERMES_REPO: "/tmp/hermes-repo",
-  HERMES_HOME: "/tmp/hermes-home",
+  QIQICLAW_PYTHON: "/usr/bin/python3",
+  QIQICLAW_REPO: "/tmp/hermes-repo",
+  QIQICLAW_HOME: "/tmp/hermes-home",
   getEnhancedPath: () => process.env.PATH || "",
   buildQiqiclawEnv: (extra: Record<string, string> = {}) => ({
-    HERMES_HOME: "/tmp/hermes-home",
     QIQICLAW_HOME: "/tmp/hermes-home",
     ...extra,
   }),

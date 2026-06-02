@@ -23,7 +23,7 @@ param(
     # exact ref.  Precedence: Commit > Tag > Branch.
     [string]$Commit = "",
     [string]$Tag = "",
-    [Alias("HermesHome", "QiQiClawHome")]
+    [Alias("QiQiClawHome")]
     [string]$QiqiclawHome = "$env:USERPROFILE\.hermes",
     [string]$InstallDir = "$env:USERPROFILE\.hermes\hermes-agent",
 
@@ -1056,17 +1056,17 @@ function Install-Repository {
                 # for.  GitHub supports archive URLs for commits, tags, and
                 # branches; we honour Commit > Tag > Branch.
                 if ($Commit) {
-                    $zipUrl = "https://github.com/QiQiTeam/qiqiclaw-agent/archive/$Commit.zip"
+                    $zipUrl = "https://github.com/xzly111/qiqiclaw/archive/$Commit.zip"
                     $zipLabel = $Commit
                 } elseif ($Tag) {
-                    $zipUrl = "https://github.com/QiQiTeam/qiqiclaw-agent/archive/refs/tags/$Tag.zip"
+                    $zipUrl = "https://github.com/xzly111/qiqiclaw/archive/refs/tags/$Tag.zip"
                     $zipLabel = $Tag
                 } else {
-                    $zipUrl = "https://github.com/QiQiTeam/qiqiclaw-agent/archive/refs/heads/$Branch.zip"
+                    $zipUrl = "https://github.com/xzly111/qiqiclaw/archive/refs/heads/$Branch.zip"
                     $zipLabel = $Branch
                 }
-                $zipPath = "$env:TEMP\qiqiclaw-agent-$zipLabel.zip"
-                $extractPath = "$env:TEMP\qiqiclaw-agent-extract"
+                $zipPath = "$env:TEMP\qiqiclaw-$zipLabel.zip"
+                $extractPath = "$env:TEMP\qiqiclaw-extract"
 
                 Invoke-WebRequest -Uri $zipUrl -OutFile $zipPath -UseBasicParsing
                 if (Test-Path $extractPath) { Remove-Item -Recurse -Force $extractPath }
@@ -1259,7 +1259,7 @@ try:
     specs = data['project']['optional-dependencies']['all']
     out = []
     for s in specs:
-        m = re.search(r'qiqiclaw-agent\[([\w-]+)\]', s)
+        m = re.search(r'qiqiclaw\[([\w-]+)\]', s)
         if m: out.append(m.group(1))
     print(','.join(out))
 except Exception:
@@ -1297,7 +1297,7 @@ except Exception:
         }
     }
     if (-not $installed) {
-        throw "Failed to install qiqiclaw-agent package even with no extras. Inspect the uv pip install output above."
+        throw "Failed to install qiqiclaw package even with no extras. Inspect the uv pip install output above."
     }
 
     # Baseline-import gate. Even if a tier reported success above, the
@@ -1379,7 +1379,6 @@ function Set-PathVariable {
 @echo off
 setlocal
 if not defined QIQICLAW_HOME set "QIQICLAW_HOME=$QiqiclawHome"
-if not defined HERMES_HOME set "HERMES_HOME=%QIQICLAW_HOME%"
 if exist "%~dp0venv\Scripts\python.exe" (
   set "QIQICLAW_PY=%~dp0venv\Scripts\python.exe"
 ) else (
@@ -1395,8 +1394,7 @@ exit /b %ERRORLEVEL%
     
     # Add the project directory to user PATH so qiqiclaw.cmd is globally available.
     # The wrapper invokes the project launcher, which re-enters the managed venv
-    # and keeps QIQICLAW_HOME/HERMES_HOME aligned with the desktop-compatible
-    # .hermes data directory.
+    # and keeps QIQICLAW_HOME aligned with the desktop-compatible .hermes data directory.
     $currentPath = [Environment]::GetEnvironmentVariable("Path", "User")
     
     if ($currentPath -notlike "*$qiqiclawBin*") {
@@ -1975,7 +1973,7 @@ function Write-Completion {
     Write-Host "   Data:      " -NoNewline -ForegroundColor Yellow
     Write-Host "$QiqiclawHome\cron\, sessions\, logs\"
     Write-Host "   Code:      " -NoNewline -ForegroundColor Yellow
-    Write-Host "$QiqiclawHome\qiqiclaw-agent\"
+    Write-Host "$InstallDir"
     Write-Host ""
     
     Write-Host "---------------------------------------------------------" -ForegroundColor Cyan

@@ -322,7 +322,7 @@ class TestFileSync:
 
         env = make_env()
         src.write_text("updated-secret-token")
-        monkeypatch.setenv("HERMES_FORCE_FILE_SYNC", "1")
+        monkeypatch.setenv("QIQICLAW_FORCE_FILE_SYNC", "1")
         vercel_sdk.current.run_command_side_effects.append(_cwd_result("hello"))
 
         result = env.execute("echo hello")

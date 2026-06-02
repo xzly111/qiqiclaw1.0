@@ -19,7 +19,7 @@ async function loadDiscovery(): Promise<
   typeof import("../src/main/model-discovery")
 > {
   vi.resetModules();
-  vi.stubEnv("HERMES_HOME", testHome);
+  vi.stubEnv("QIQICLAW_HOME", testHome);
   const mod = await import("../src/main/model-discovery");
   mod._clearCache();
   return mod;

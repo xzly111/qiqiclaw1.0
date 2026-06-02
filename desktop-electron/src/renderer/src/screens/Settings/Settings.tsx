@@ -143,7 +143,7 @@ function Settings({ profile }: { profile?: string }): React.JSX.Element {
   const loadConfig = useCallback(async (): Promise<void> => {
     // Load fast config first (cached in main process)
     const [home, aVersion, conn, keyStatus] = await Promise.all([
-      window.qiqiclawAPI.getHermesHome(profile),
+      window.qiqiclawAPI.getQiqiclawHome(profile),
       window.qiqiclawAPI.getAppVersion(),
       window.qiqiclawAPI.getConnectionConfig(),
       window.qiqiclawAPI.getApiServerKeyStatus(profile),

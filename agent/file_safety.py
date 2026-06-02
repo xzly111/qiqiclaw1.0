@@ -63,7 +63,7 @@ def build_write_denied_prefixes(home: str) -> list[str]:
 
 
 def get_safe_write_root() -> Optional[str]:
-    """Return the resolved HERMES_WRITE_SAFE_ROOT path, or None if unset."""
+    """Return the resolved QIQICLAW_WRITE_SAFE_ROOT path, or None if unset."""
     root = _legacy_env("WRITE_SAFE_ROOT", "")
     if not root:
         return None

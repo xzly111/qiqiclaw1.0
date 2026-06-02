@@ -29,9 +29,9 @@ const { TEST_HOME, connModeRef, spawnSpy } = vi.hoisted(() => {
 });
 
 vi.mock("../src/main/installer", () => ({
-  HERMES_HOME: TEST_HOME,
-  HERMES_PYTHON: "/usr/bin/python3",
-  HERMES_REPO: "/dev/null",
+  QIQICLAW_HOME: TEST_HOME,
+  QIQICLAW_PYTHON: "/usr/bin/python3",
+  QIQICLAW_REPO: "/dev/null",
   hermesCliArgs: () => ["gateway"],
   getEnhancedPath: () => process.env.PATH || "",
 }));

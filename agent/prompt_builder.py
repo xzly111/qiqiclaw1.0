@@ -186,7 +186,7 @@ KANBAN_GUIDANCE = (
     "# You are a Kanban worker\n"
     "You were spawned by the QiQi claw Kanban dispatcher to execute ONE task from "
     "the shared board at `~/.qiqiclaw/kanban.db`. Your task id is in "
-    "`$HERMES_KANBAN_TASK`; your workspace is `$HERMES_KANBAN_WORKSPACE`. "
+    "`$QIQICLAW_KANBAN_TASK`; your workspace is `$QIQICLAW_KANBAN_WORKSPACE`. "
     "The `kanban_*` tools in your schema are your primary coordination surface — "
     "they write directly to the shared SQLite DB and work regardless of terminal "
     "backend (local/docker/modal/ssh).\n"
@@ -198,7 +198,7 @@ KANBAN_GUIDANCE = (
     "metadata), any prior attempts on this task if you're a retry, the full "
     "comment thread, and a pre-formatted `worker_context` you can treat as "
     "ground truth.\n"
-    "2. **Work inside the workspace.** `cd $HERMES_KANBAN_WORKSPACE` before "
+    "2. **Work inside the workspace.** `cd $QIQICLAW_KANBAN_WORKSPACE` before "
     "any file operations. The workspace is yours for this run. Don't modify "
     "files outside it unless the task explicitly asks.\n"
     "3. **Heartbeat on long operations.** Call `kanban_heartbeat(note=...)` "
@@ -739,7 +739,7 @@ def build_skills_system_prompt(
     from gateway.session_context import get_session_env
     _platform_hint = (
         _legacy_env("PLATFORM")
-        or get_session_env("HERMES_SESSION_PLATFORM")
+        or get_session_env("QIQICLAW_SESSION_PLATFORM")
         or ""
     )
     disabled = get_disabled_skill_names()

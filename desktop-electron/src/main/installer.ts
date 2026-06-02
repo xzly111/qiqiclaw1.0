@@ -25,21 +25,16 @@ import { HIDDEN_SUBPROCESS_OPTIONS } from "./process-options";
 const IS_WINDOWS = process.platform === "win32";
 
 // Resolve the QiQiClaw data directory. Precedence:
-//   1. HERMES_HOME env var if set (install.ps1 sets it User-scope on
+//   1. QIQICLAW_HOME env var if set (install.ps1 sets it User-scope on
 //      Windows; users may also override manually for WSL/custom setups).
-//   2. On Windows, probe both candidates and pick whichever already has
-//      data. install.ps1's default is %LOCALAPPDATA%\hermes, but some
-//      setups put data at ~/.hermes (e.g. a junction into WSL, or a
-//      custom -HermesHome flag on install). Without probing we'd silently
-//      switch directories on users who had it working before.
-//   3. Fresh install fallback: %LOCALAPPDATA%\hermes on Windows (matches
-//      install.ps1's default), ~/.hermes elsewhere.
+//   2. On Windows, prefer ~/.hermes, matching install.ps1. Also probe the
+//      old %LOCALAPPDATA%\hermes layout so existing users are not stranded.
+//   3. Fresh install fallback: ~/.hermes on every platform.
 //
 // Motivating bug: Electron launched from the Start Menu doesn't always
-// inherit shell-set env vars, so relying on HERMES_HOME alone left
-// Windows users staring at an empty ~/.hermes while their real data
-// sat in %LOCALAPPDATA%\hermes.
-function looksLikeHermesHome(dir: string): boolean {
+// inherit shell-set env vars, so the desktop must resolve the same default
+// home the installer writes.
+function looksLikeQiqiclawHome(dir: string): boolean {
   if (!existsSync(dir)) return false;
   return (
     existsSync(join(dir, "hermes-agent")) ||
@@ -50,7 +45,7 @@ function looksLikeHermesHome(dir: string): boolean {
   );
 }
 
-function defaultHermesHome(): string {
+function defaultQiqiclawHome(): string {
   const homeDot = join(homedir(), ".hermes");
   if (!IS_WINDOWS) return homeDot;
 
@@ -58,37 +53,36 @@ function defaultHermesHome(): string {
     ? join(process.env.LOCALAPPDATA, "hermes")
     : null;
 
-  // Prefer whichever location already has hermes data.
-  if (localApp && looksLikeHermesHome(localApp)) return localApp;
-  if (looksLikeHermesHome(homeDot)) return homeDot;
+  if (looksLikeQiqiclawHome(homeDot)) return homeDot;
+  if (localApp && looksLikeQiqiclawHome(localApp)) return localApp;
 
   // Neither populated yet — fall back to install.ps1's default so a
   // fresh install lines up with where the installer will write.
-  return localApp ?? homeDot;
+  return homeDot;
 }
 
 // A QiQiClaw home the user explicitly pointed the app at via the "use an
 // existing installation" flow (issue #272). Persisted in the desktop's own
 // userData dir — outside any QiQiClaw home — so it can be read here, before
-// HERMES_HOME is resolved. Strictly additive: with no override file the
+// QIQICLAW_HOME is resolved. Strictly additive: with no override file the
 // behaviour is identical to before.
-function hermesHomeOverrideFile(): string {
+function qiqiclawHomeOverrideFile(): string {
   // `app` is undefined outside an Electron runtime (e.g. unit tests) —
   // optional-chain it so module load degrades to "no override" instead of
   // throwing.
   const userData = app?.getPath?.("userData");
-  return userData ? join(userData, "hermes-home.json") : "";
+  return userData ? join(userData, "qiqiclaw-home.json") : "";
 }
 
-function readHermesHomeOverride(): string {
+function readQiqiclawHomeOverride(): string {
   try {
-    const file = hermesHomeOverrideFile();
+    const file = qiqiclawHomeOverrideFile();
     if (!file || !existsSync(file)) return "";
     const parsed = JSON.parse(readFileSync(file, "utf-8")) as {
-      hermesHome?: unknown;
+      qiqiclawHome?: unknown;
     };
     const p =
-      typeof parsed.hermesHome === "string" ? parsed.hermesHome.trim() : "";
+      typeof parsed.qiqiclawHome === "string" ? parsed.qiqiclawHome.trim() : "";
     // Ignore a stale override whose directory no longer exists.
     return p && existsSync(p) ? p : "";
   } catch {
@@ -97,9 +91,9 @@ function readHermesHomeOverride(): string {
 }
 
 /** Persist (when `home` is set) or clear (when "") the QiQiClaw home override. */
-export function setHermesHomeOverride(home: string): void {
+export function setQiqiclawHomeOverride(home: string): void {
   try {
-    const file = hermesHomeOverrideFile();
+    const file = qiqiclawHomeOverrideFile();
     if (!file) return;
     if (!home.trim()) {
       if (existsSync(file)) unlinkSync(file);
@@ -107,7 +101,7 @@ export function setHermesHomeOverride(home: string): void {
     }
     writeFileSync(
       file,
-      JSON.stringify({ hermesHome: home.trim() }, null, 2),
+      JSON.stringify({ qiqiclawHome: home.trim() }, null, 2),
       "utf-8",
     );
   } catch {
@@ -115,12 +109,12 @@ export function setHermesHomeOverride(home: string): void {
   }
 }
 
-export const HERMES_HOME =
-  process.env.HERMES_HOME?.trim() ||
-  readHermesHomeOverride() ||
-  defaultHermesHome();
-export const HERMES_REPO = join(HERMES_HOME, "hermes-agent");
-export const HERMES_VENV = join(HERMES_REPO, "venv");
+export const QIQICLAW_HOME =
+  process.env.QIQICLAW_HOME?.trim() ||
+  readQiqiclawHomeOverride() ||
+  defaultQiqiclawHome();
+export const QIQICLAW_REPO = join(QIQICLAW_HOME, "hermes-agent");
+export const QIQICLAW_VENV = join(QIQICLAW_REPO, "venv");
 // On Windows, use `pythonw.exe` (the GUI-subsystem interpreter that ships in
 // every venv) instead of `python.exe` so that subprocess spawns don't flash
 // a blank console window before `windowsHide: true` / CREATE_NO_WINDOW takes
@@ -132,15 +126,15 @@ export const HERMES_VENV = join(HERMES_REPO, "venv");
 // for it regardless of creation flags. It's a bit-identical interpreter
 // otherwise — same modules, same stdout/stderr behaviour over piped stdio
 // (which is what every call site here uses).
-export const HERMES_PYTHON = IS_WINDOWS
-  ? join(HERMES_VENV, "Scripts", "pythonw.exe")
-  : join(HERMES_VENV, "bin", "python");
-export const HERMES_SCRIPT = IS_WINDOWS
-  ? join(HERMES_VENV, "Scripts", "hermes.exe")
-  : join(HERMES_REPO, "hermes");
-export const HERMES_ENV_FILE = join(HERMES_HOME, ".env");
-export const HERMES_CONFIG_FILE = join(HERMES_HOME, "config.yaml");
-export const HERMES_AUTH_FILE = join(HERMES_HOME, "auth.json");
+export const QIQICLAW_PYTHON = IS_WINDOWS
+  ? join(QIQICLAW_VENV, "Scripts", "pythonw.exe")
+  : join(QIQICLAW_VENV, "bin", "python");
+export const QIQICLAW_SCRIPT = IS_WINDOWS
+  ? join(QIQICLAW_VENV, "Scripts", "qiqiclaw.exe")
+  : join(QIQICLAW_REPO, "qiqiclaw");
+export const QIQICLAW_ENV_FILE = join(QIQICLAW_HOME, ".env");
+export const QIQICLAW_CONFIG_FILE = join(QIQICLAW_HOME, "config.yaml");
+export const QIQICLAW_AUTH_FILE = join(QIQICLAW_HOME, "auth.json");
 
 function executableExists(path: string): boolean {
   if (!existsSync(path)) return false;
@@ -154,29 +148,21 @@ function executableExists(path: string): boolean {
 
 function cliCandidatesFor(repo: string): string[] {
   return IS_WINDOWS
-    ? [
-        join(repo, "venv", "Scripts", "hermes.exe"),
-        join(repo, "venv", "Scripts", "qiqiclaw.exe"),
-      ]
-    : [
-        join(repo, "hermes"),
-        join(repo, "qiqiclaw"),
-        join(repo, "venv", "bin", "hermes"),
-        join(repo, "venv", "bin", "qiqiclaw"),
-      ];
+    ? [join(repo, "qiqiclaw.cmd"), join(repo, "venv", "Scripts", "qiqiclaw.exe")]
+    : [join(repo, "qiqiclaw"), join(repo, "venv", "bin", "qiqiclaw")];
 }
 
-function resolveCliScript(repo: string = HERMES_REPO): string {
+function resolveCliScript(repo: string = QIQICLAW_REPO): string {
   return (
     cliCandidatesFor(repo).find(executableExists) || cliCandidatesFor(repo)[0]
   );
 }
 
-export function hasHermesCli(repo: string = HERMES_REPO): boolean {
+export function hasQiqiclawCli(repo: string = QIQICLAW_REPO): boolean {
   return cliCandidatesFor(repo).some(executableExists);
 }
 
-/** The Python + hermes-script paths for a QiQiClaw install rooted at `home`,
+/** The Python + qiqiclaw launcher paths for a QiQiClaw install rooted at `home`,
  *  in the layout the desktop's own installer produces. */
 function installBinariesFor(home: string): { python: string; script: string } {
   const repo = join(home, "hermes-agent");
@@ -204,8 +190,7 @@ export function buildQiqiclawEnv(
     ...process.env,
     PATH: getEnhancedPath(),
     HOME: homedir(),
-    HERMES_HOME,
-    QIQICLAW_HOME: HERMES_HOME,
+    QIQICLAW_HOME: QIQICLAW_HOME,
     ...extra,
   };
 }
@@ -231,13 +216,13 @@ export function getEnhancedPath(): string {
   const extra = (
     IS_WINDOWS
       ? [
-          // Bundled by install.ps1 inside HERMES_HOME — these matter when the
+          // Bundled by install.ps1 inside QIQICLAW_HOME — these matter when the
           // user's system PATH doesn't include git or node yet.
-          join(HERMES_HOME, "git", "bin"),
-          join(HERMES_HOME, "git", "cmd"),
-          join(HERMES_HOME, "git", "usr", "bin"),
-          join(HERMES_HOME, "node"),
-          join(HERMES_VENV, "Scripts"),
+          join(QIQICLAW_HOME, "git", "bin"),
+          join(QIQICLAW_HOME, "git", "cmd"),
+          join(QIQICLAW_HOME, "git", "usr", "bin"),
+          join(QIQICLAW_HOME, "node"),
+          join(QIQICLAW_VENV, "Scripts"),
           // Common user/system installs used when Claw3D setup runs before or
           // outside the bundled installer.
           process.env.NVM_SYMLINK,
@@ -261,7 +246,7 @@ export function getEnhancedPath(): string {
       : [
           join(home, ".local", "bin"),
           join(home, ".cargo", "bin"),
-          join(HERMES_VENV, "bin"),
+          join(QIQICLAW_VENV, "bin"),
           // Node version manager shim directories
           join(home, ".volta", "bin"),
           join(home, ".asdf", "shims"),
@@ -308,14 +293,14 @@ function resolveNvmBin(home: string): string[] {
 
 function activeEnvFile(profile: string): string {
   return profile === "default"
-    ? HERMES_ENV_FILE
-    : join(HERMES_HOME, "profiles", profile, ".env");
+    ? QIQICLAW_ENV_FILE
+    : join(QIQICLAW_HOME, "profiles", profile, ".env");
 }
 
 function activeAuthFile(profile: string): string {
   return profile === "default"
-    ? HERMES_AUTH_FILE
-    : join(HERMES_HOME, "profiles", profile, "auth.json");
+    ? QIQICLAW_AUTH_FILE
+    : join(QIQICLAW_HOME, "profiles", profile, "auth.json");
 }
 
 // Canonical env-var name per known model provider. Keys here are values
@@ -429,7 +414,7 @@ export type InstallTargetState = "fresh" | "update" | "replace";
 
 export interface InstallTargetInfo {
   /** Where the desktop will install — shown to the user before they commit. */
-  hermesHome: string;
+  qiqiclawHome: string;
   repoPath: string;
   /** What the installer will do to `repoPath`:
    *  - `fresh`   — nothing is there; a clean install.
@@ -451,11 +436,11 @@ export function classifyInstallTarget(
 
 /** Inspect the install target so the renderer can warn before installing. */
 export function inspectInstallTarget(): InstallTargetInfo {
-  const repoExists = existsSync(HERMES_REPO);
-  const repoIsGitRepo = repoExists && existsSync(join(HERMES_REPO, ".git"));
+  const repoExists = existsSync(QIQICLAW_REPO);
+  const repoIsGitRepo = repoExists && existsSync(join(QIQICLAW_REPO, ".git"));
   return {
-    hermesHome: HERMES_HOME,
-    repoPath: HERMES_REPO,
+    qiqiclawHome: QIQICLAW_HOME,
+    repoPath: QIQICLAW_REPO,
     state: classifyInstallTarget(repoExists, repoIsGitRepo),
   };
 }
@@ -464,7 +449,7 @@ export function inspectInstallTarget(): InstallTargetInfo {
  *  contain a `hermes-agent` install with the venv binaries in the layout the
  *  desktop expects. A hand-rolled install with a different layout fails here
  *  rather than being silently adopted into a broken state (issue #272). */
-export function validateHermesHome(dir: string): boolean {
+export function validateQiqiclawHome(dir: string): boolean {
   const home = dir?.trim();
   if (!home || !existsSync(home)) return false;
   const { python, script } = installBinariesFor(home);
@@ -490,7 +475,7 @@ export function checkInstallStatus(): InstallStatus {
   // `python --version` check used to run here adds 1–10s of cold-start
   // latency, so it now lives in `verifyInstall()` and is invoked lazily
   // by the renderer after the main UI is mounted.
-  const installed = existsSync(HERMES_PYTHON) && hasHermesCli();
+  const installed = existsSync(QIQICLAW_PYTHON) && hasQiqiclawCli();
   const envFile = activeEnvFile(activeProfile);
   const authFile = activeAuthFile(activeProfile);
   const configured = existsSync(envFile) || existsSync(authFile);
@@ -534,16 +519,16 @@ let _verifyCache: { ok: boolean; ts: number } | null = null;
 const VERIFY_TTL_MS = 5 * 60 * 1000;
 
 export async function verifyInstall(): Promise<boolean> {
-  if (!existsSync(HERMES_PYTHON) || !hasHermesCli()) return false;
+  if (!existsSync(QIQICLAW_PYTHON) || !hasQiqiclawCli()) return false;
   if (_verifyCache && Date.now() - _verifyCache.ts < VERIFY_TTL_MS) {
     return _verifyCache.ok;
   }
   return new Promise((resolve) => {
     execFile(
-      HERMES_PYTHON,
+      QIQICLAW_PYTHON,
       hermesCliArgs(["--version"]),
       {
-        cwd: HERMES_REPO,
+        cwd: QIQICLAW_REPO,
         env: buildQiqiclawEnv(),
         timeout: 15000,
         ...HIDDEN_SUBPROCESS_OPTIONS,
@@ -563,7 +548,7 @@ let _versionFetching = false;
 
 export async function getHermesVersion(): Promise<string | null> {
   if (_cachedVersion !== null) return _cachedVersion;
-  if (!existsSync(HERMES_PYTHON) || !hasHermesCli()) return null;
+  if (!existsSync(QIQICLAW_PYTHON) || !hasQiqiclawCli()) return null;
   if (_versionFetching) {
     // Wait for the in-flight fetch but cap the wait. The execFile below
     // has a 15s timeout and its callback unconditionally clears
@@ -587,10 +572,10 @@ export async function getHermesVersion(): Promise<string | null> {
   _versionFetching = true;
   return new Promise((resolve) => {
     execFile(
-      HERMES_PYTHON,
+      QIQICLAW_PYTHON,
       hermesCliArgs(["--version"]),
       {
-        cwd: HERMES_REPO,
+        cwd: QIQICLAW_REPO,
         env: buildQiqiclawEnv(),
         timeout: 15000,
         ...HIDDEN_SUBPROCESS_OPTIONS,
@@ -613,12 +598,12 @@ export function clearVersionCache(): void {
 }
 
 export function runHermesDoctor(): string {
-  if (!existsSync(HERMES_PYTHON) || !hasHermesCli()) {
+  if (!existsSync(QIQICLAW_PYTHON) || !hasQiqiclawCli()) {
     return "QiQiClaw is not installed.";
   }
   try {
-    const output = execFileSync(HERMES_PYTHON, hermesCliArgs(["doctor"]), {
-      cwd: HERMES_REPO,
+    const output = execFileSync(QIQICLAW_PYTHON, hermesCliArgs(["doctor"]), {
+      cwd: QIQICLAW_REPO,
       env: buildQiqiclawEnv(),
       stdio: ["ignore", "pipe", "pipe"],
       timeout: 30000,
@@ -671,7 +656,7 @@ export function checkOpenClawExists(home: string = homedir()): {
 export async function runClawMigrate(
   onProgress: (progress: InstallProgress) => void,
 ): Promise<void> {
-  if (!existsSync(HERMES_PYTHON) || !hasHermesCli()) {
+  if (!existsSync(QIQICLAW_PYTHON) || !hasQiqiclawCli()) {
     throw new Error("QiQiClaw is not installed.");
   }
 
@@ -697,8 +682,8 @@ export async function runClawMigrate(
   return new Promise((resolve, reject) => {
     const args = hermesCliArgs(["claw", "migrate", "--preset", "full"]);
 
-    const proc = spawn(HERMES_PYTHON, args, {
-      cwd: HERMES_REPO,
+    const proc = spawn(QIQICLAW_PYTHON, args, {
+      cwd: QIQICLAW_REPO,
       env: buildQiqiclawEnv({ TERM: "dumb" }),
       stdio: ["ignore", "pipe", "pipe"],
       ...HIDDEN_SUBPROCESS_OPTIONS,
@@ -730,7 +715,7 @@ export async function runClawMigrate(
 export async function runHermesUpdate(
   onProgress: (progress: InstallProgress) => void,
 ): Promise<void> {
-  if (!existsSync(HERMES_PYTHON) || !hasHermesCli()) {
+  if (!existsSync(QIQICLAW_PYTHON) || !hasQiqiclawCli()) {
     throw new Error("QiQiClaw is not installed. Please install it first.");
   }
 
@@ -749,8 +734,8 @@ export async function runHermesUpdate(
   emit("Running QiQiClaw update...\n");
 
   return new Promise((resolve, reject) => {
-    const proc = spawn(HERMES_PYTHON, hermesCliArgs(["update"]), {
-      cwd: HERMES_REPO,
+    const proc = spawn(QIQICLAW_PYTHON, hermesCliArgs(["update"]), {
+      cwd: QIQICLAW_REPO,
       env: buildQiqiclawEnv({ TERM: "dumb" }),
       stdio: ["ignore", "pipe", "pipe"],
       ...HIDDEN_SUBPROCESS_OPTIONS,
@@ -927,8 +912,7 @@ export async function runInstall(
           ...process.env,
           PATH: askpass ? `${askpass.pathPrepend}:${basePath}` : basePath,
           HOME: home,
-          HERMES_HOME,
-          QIQICLAW_HOME: HERMES_HOME,
+          QIQICLAW_HOME: QIQICLAW_HOME,
           TERM: "dumb",
           ...(askpass?.env ?? {}),
         },
@@ -952,7 +936,7 @@ export async function runInstall(
           // The install script can exit non-zero due to benign issues
           // (e.g. git stash pop failure on already-clean repo).
           // If QiQiClaw is actually installed and working, treat as success.
-          if (existsSync(HERMES_PYTHON) && hasHermesCli()) {
+          if (existsSync(QIQICLAW_PYTHON) && hasQiqiclawCli()) {
             emit(
               "\nInstall script exited with warnings, but QiQiClaw is installed successfully.\n",
             );
@@ -1003,16 +987,15 @@ function resolvePowerShellExe(): string {
 
 async function runInstallWindows(emit: (t: string) => void): Promise<void> {
   // We can't `irm | iex` and pass parameters, and we want to override the
-  // upstream defaults (which install to %LOCALAPPDATA%\hermes) so the
-  // desktop app's HERMES_HOME == ~\.hermes convention keeps working.
+  // installer defaults so the desktop app's QiQiClaw home stays at ~/.hermes.
   // Strategy: write a small wrapper .ps1 to %TEMP%, run it with -File.
   const home = homedir();
-  const hermesHome = HERMES_HOME;
-  const installDir = HERMES_REPO;
+  const qiqiclawHome = QIQICLAW_HOME;
+  const installDir = QIQICLAW_REPO;
 
   const wrapperPath = join(
     tmpdir(),
-    `hermes-install-${randomBytes(6).toString("hex")}.ps1`,
+    `qiqiclaw-install-${randomBytes(6).toString("hex")}.ps1`,
   );
 
   // The wrapper downloads install.ps1 to a sibling temp file and invokes it
@@ -1023,7 +1006,7 @@ async function runInstallWindows(emit: (t: string) => void): Promise<void> {
     // to TLS 1.0 — github raw refuses TLS < 1.2.
     "try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 } catch {}",
     "$url = 'https://raw.githubusercontent.com/xzly111/qiqiclaw/main/scripts/install.ps1'",
-    `$installer = Join-Path $env:TEMP ("hermes-install-script-" + [guid]::NewGuid().ToString() + ".ps1")`,
+    `$installer = Join-Path $env:TEMP ("qiqiclaw-install-script-" + [guid]::NewGuid().ToString() + ".ps1")`,
     // Windows PowerShell 5.1 parses BOM-less files as the legacy ANSI codepage,
     // which mangles the non-ASCII glyphs in install.ps1 and produces parse
     // errors (see issue #149). Re-save with a UTF-8 BOM so PS 5.1 reads it as
@@ -1032,7 +1015,7 @@ async function runInstallWindows(emit: (t: string) => void): Promise<void> {
     "$text = if ($resp.Content -is [byte[]]) { [System.Text.Encoding]::UTF8.GetString($resp.Content) } else { [string]$resp.Content }",
     "if ($text.Length -gt 0 -and $text[0] -eq [char]0xFEFF) { $text = $text.Substring(1) }",
     "[System.IO.File]::WriteAllText($installer, $text, (New-Object System.Text.UTF8Encoding $true))",
-    `& $installer -SkipSetup -HermesHome ${psQuote(hermesHome)} -InstallDir ${psQuote(installDir)}`,
+    `& $installer -SkipSetup -QiqiclawHome ${psQuote(qiqiclawHome)} -InstallDir ${psQuote(installDir)}`,
     "$exit = $LASTEXITCODE",
     "Remove-Item -Force -ErrorAction SilentlyContinue $installer",
     "exit $exit",
@@ -1066,8 +1049,7 @@ async function runInstallWindows(emit: (t: string) => void): Promise<void> {
         env: {
           ...process.env,
           PATH: basePath,
-          HERMES_HOME: hermesHome,
-          QIQICLAW_HOME: hermesHome,
+          QIQICLAW_HOME: qiqiclawHome,
           // Hint that we're not interactive so install.ps1 doesn't `pause`
           // (the .cmd wrapper does on failure, but -File on .ps1 won't).
           NO_COLOR: "1",
@@ -1097,7 +1079,7 @@ async function runInstallWindows(emit: (t: string) => void): Promise<void> {
         return;
       }
       // Same tolerance as the bash path: if the binary tree exists, count it.
-      if (existsSync(HERMES_PYTHON) && hasHermesCli()) {
+      if (existsSync(QIQICLAW_PYTHON) && hasQiqiclawCli()) {
         emit(
           "\nInstall script exited with warnings, but QiQiClaw is installed successfully.\n",
         );
@@ -1134,7 +1116,7 @@ async function runInstallWindows(emit: (t: string) => void): Promise<void> {
 export async function runHermesBackup(
   profile?: string,
 ): Promise<{ success: boolean; path?: string; error?: string }> {
-  if (!existsSync(HERMES_PYTHON) || !hasHermesCli()) {
+  if (!existsSync(QIQICLAW_PYTHON) || !hasQiqiclawCli()) {
     return { success: false, error: "QiQiClaw is not installed." };
   }
   const args = hermesCliArgs();
@@ -1143,10 +1125,10 @@ export async function runHermesBackup(
 
   return new Promise((resolve) => {
     execFile(
-      HERMES_PYTHON,
+      QIQICLAW_PYTHON,
       args,
       {
-        cwd: HERMES_REPO,
+        cwd: QIQICLAW_REPO,
         env: buildQiqiclawEnv({ TERM: "dumb" }),
         timeout: 120000,
         ...HIDDEN_SUBPROCESS_OPTIONS,
@@ -1182,7 +1164,7 @@ export async function runHermesImport(
     return { success: false, error: archive.error };
   }
 
-  if (!existsSync(HERMES_PYTHON) || !hasHermesCli()) {
+  if (!existsSync(QIQICLAW_PYTHON) || !hasQiqiclawCli()) {
     return { success: false, error: "QiQiClaw is not installed." };
   }
   const args = hermesCliArgs();
@@ -1191,10 +1173,10 @@ export async function runHermesImport(
 
   return new Promise((resolve) => {
     execFile(
-      HERMES_PYTHON,
+      QIQICLAW_PYTHON,
       args,
       {
-        cwd: HERMES_REPO,
+        cwd: QIQICLAW_REPO,
         env: buildQiqiclawEnv({ TERM: "dumb" }),
         timeout: 120000,
         ...HIDDEN_SUBPROCESS_OPTIONS,
@@ -1241,15 +1223,15 @@ export function validateImportArchivePath(
 // ────────────────────────────────────────────────────
 
 export function runHermesDump(): Promise<string> {
-  if (!existsSync(HERMES_PYTHON) || !hasHermesCli()) {
+  if (!existsSync(QIQICLAW_PYTHON) || !hasQiqiclawCli()) {
     return Promise.resolve("QiQiClaw is not installed.");
   }
   return new Promise((resolve) => {
     execFile(
-      HERMES_PYTHON,
+      QIQICLAW_PYTHON,
       hermesCliArgs(["dump"]),
       {
-        cwd: HERMES_REPO,
+        cwd: QIQICLAW_REPO,
         env: buildQiqiclawEnv({ TERM: "dumb" }),
         timeout: 30000,
         ...HIDDEN_SUBPROCESS_OPTIONS,
@@ -1284,7 +1266,7 @@ export interface MemoryProviderInfo {
 export function discoverMemoryProviders(
   profile?: string,
 ): MemoryProviderInfo[] {
-  const pluginsDir = join(HERMES_REPO, "plugins", "memory");
+  const pluginsDir = join(QIQICLAW_REPO, "plugins", "memory");
   if (!existsSync(pluginsDir)) return [];
 
   const activeProvider = getActiveMemoryProvider(profile);
@@ -1450,7 +1432,7 @@ export function readLogs(
   logFile = "agent.log",
   lines = 200,
 ): { content: string; path: string } {
-  const logsDir = join(HERMES_HOME, "logs");
+  const logsDir = join(QIQICLAW_HOME, "logs");
   // Sanitize: only allow known log file names
   const allowed = ["agent.log", "errors.log", "gateway.log"];
   const file = allowed.includes(logFile) ? logFile : "agent.log";

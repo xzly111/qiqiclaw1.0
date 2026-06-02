@@ -47,16 +47,16 @@ const qiqiclawAPI = {
 
   // Pre-install inspection + "use an existing installation" (issue #272)
   inspectInstallTarget: (): Promise<{
-    hermesHome: string;
+    qiqiclawHome: string;
     repoPath: string;
     state: "fresh" | "update" | "replace";
   }> => ipcRenderer.invoke("inspect-install-target"),
 
-  validateHermesHome: (dir: string): Promise<boolean> =>
-    ipcRenderer.invoke("validate-hermes-home", dir),
+  validateQiqiclawHome: (dir: string): Promise<boolean> =>
+    ipcRenderer.invoke("validate-qiqiclaw-home", dir),
 
-  adoptHermesHome: (dir: string): Promise<boolean> =>
-    ipcRenderer.invoke("adopt-hermes-home", dir),
+  adoptQiqiclawHome: (dir: string): Promise<boolean> =>
+    ipcRenderer.invoke("adopt-qiqiclaw-home", dir),
 
   quitApp: (): Promise<void> => ipcRenderer.invoke("quit-app"),
 
@@ -134,8 +134,8 @@ const qiqiclawAPI = {
   setConfig: (key: string, value: string, profile?: string): Promise<boolean> =>
     ipcRenderer.invoke("set-config", key, value, profile),
 
-  getHermesHome: (profile?: string): Promise<string> =>
-    ipcRenderer.invoke("get-hermes-home", profile),
+  getQiqiclawHome: (profile?: string): Promise<string> =>
+    ipcRenderer.invoke("get-qiqiclaw-home", profile),
 
   getModelConfig: (
     profile?: string,

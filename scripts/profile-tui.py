@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Drive the QiQi claw TUI under HERMES_DEV_PERF and summarize the pipeline.
+"""Drive the QiQi claw TUI under QIQICLAW_DEV_PERF and summarize the pipeline.
 
 Usage:
   scripts/profile-tui.py [--session SID] [--hold KEY] [--seconds N] [--rate HZ]
@@ -8,17 +8,17 @@ Defaults: picks the session with the most messages, holds PageUp for 8s at
 ~30 Hz (matching xterm key-repeat), summarizes ~/.qiqiclaw/perf.log on exit.
 
 The --tui build must exist (run `npm run build` in ui-tui first). This script
-launches `node dist/entry.js` directly with HERMES_TUI_RESUME set so it
+launches `node dist/entry.js` directly with QIQICLAW_TUI_RESUME set so it
 bypasses the qiqiclaw_cli wrapper — we want repeatable timing, not the CLI's
 session-picker flow.
 
 Environment overrides:
-  HERMES_PERF_LOG     (default ~/.qiqiclaw/perf.log)
-  HERMES_PERF_NODE    (default node from $PATH)
-  HERMES_TUI_DIR      (default /home/bb/qiqiclaw/ui-tui)
+  QIQICLAW_PERF_LOG     (default ~/.qiqiclaw/perf.log)
+  QIQICLAW_PERF_NODE    (default node from $PATH)
+  QIQICLAW_TUI_DIR      (default /home/bb/qiqiclaw/ui-tui)
 
 Exit code is 0 if the harness ran and parsed results, 2 if the TUI crashed
-or produced no perf data (suggests HERMES_DEV_PERF wiring is broken).
+or produced no perf data (suggests QIQICLAW_DEV_PERF wiring is broken).
 """
 
 from __future__ import annotations
@@ -44,7 +44,7 @@ except ImportError:
         val = os.environ.get(f"QIQICLAW_{name}")
         if val is not None:
             return val
-        return os.environ.get(f"HERMES_{name}", default)
+        return os.environ.get(f"QIQICLAW_{name}", default)
 
     def get_qiqiclaw_home() -> Path:  # type: ignore[misc]
         val = (os.environ.get("QIQICLAW_HOME") or "").strip()
@@ -154,7 +154,7 @@ def format_report(data: dict[str, Any]) -> str:
 
     out.append("═══ React Profiler ═══")
     if not react:
-        out.append("  (no react events — HERMES_DEV_PERF wired? threshold too high?)")
+        out.append("  (no react events — QIQICLAW_DEV_PERF wired? threshold too high?)")
     else:
         by_id: dict[str, list[float]] = {}
         for r in react:
@@ -423,10 +423,10 @@ def run_once(args: argparse.Namespace) -> dict[str, Any]:
     since_ms = int(time.time() * 1000)
 
     env = os.environ.copy()
-    env["HERMES_DEV_PERF"] = "1"
-    env["HERMES_DEV_PERF_MS"] = str(args.threshold_ms)
-    env["HERMES_DEV_PERF_LOG"] = str(log)
-    env["HERMES_TUI_RESUME"] = sid
+    env["QIQICLAW_DEV_PERF"] = "1"
+    env["QIQICLAW_DEV_PERF_MS"] = str(args.threshold_ms)
+    env["QIQICLAW_DEV_PERF_LOG"] = str(log)
+    env["QIQICLAW_TUI_RESUME"] = sid
     env["COLUMNS"] = str(args.cols)
     env["LINES"] = str(args.rows)
     env["TERM"] = env.get("TERM", "xterm-256color")
@@ -483,7 +483,7 @@ def main() -> int:
     p.add_argument("--seconds", type=float, default=8.0, help="how long to hold the key")
     p.add_argument("--rate", type=int, default=30, help="keystrokes per second")
     p.add_argument("--warmup", type=float, default=3.0, help="seconds to wait after launch before input")
-    p.add_argument("--threshold-ms", type=float, default=0.0, help="HERMES_DEV_PERF_MS (0 = capture all)")
+    p.add_argument("--threshold-ms", type=float, default=0.0, help="QIQICLAW_DEV_PERF_MS (0 = capture all)")
     p.add_argument("--cols", type=int, default=120)
     p.add_argument("--rows", type=int, default=40)
     p.add_argument("--keep-log", action="store_true", help="don't wipe perf.log before run")

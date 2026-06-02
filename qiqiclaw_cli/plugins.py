@@ -9,7 +9,7 @@ Discovers, loads, and manages plugins from four sources:
    own discovery paths)
 2. **User plugins**   – ``~/.qiqiclaw/plugins/<name>/``
 3. **Project plugins** – ``./.qiqiclaw/plugins/<name>/`` (opt-in via
-   ``HERMES_ENABLE_PROJECT_PLUGINS``)
+   ``QIQICLAW_ENABLE_PROJECT_PLUGINS``)
 4. **Pip plugins**     – packages that expose the ``qiqiclaw.plugins``
    entry-point group.
 
@@ -664,7 +664,7 @@ class PluginManager:
         manifests.extend(self._scan_directory(user_dir, source="user"))
 
         # 3. Project plugins (./.qiqiclaw/plugins/)
-        if _env_enabled("HERMES_ENABLE_PROJECT_PLUGINS"):
+        if _env_enabled("QIQICLAW_ENABLE_PROJECT_PLUGINS"):
             project_dir = Path.cwd() / ".qiqiclaw" / "plugins"
             manifests.extend(self._scan_directory(project_dir, source="project"))
 

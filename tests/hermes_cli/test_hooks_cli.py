@@ -19,7 +19,7 @@ from qiqiclaw_cli import hooks as hooks_cli
 @pytest.fixture(autouse=True)
 def _isolated_home(tmp_path, monkeypatch):
     monkeypatch.setenv("QIQICLAW_HOME", str(tmp_path / "home"))
-    monkeypatch.delenv("HERMES_ACCEPT_HOOKS", raising=False)
+    monkeypatch.delenv("QIQICLAW_ACCEPT_HOOKS", raising=False)
     shell_hooks.reset_for_tests()
     yield
     shell_hooks.reset_for_tests()

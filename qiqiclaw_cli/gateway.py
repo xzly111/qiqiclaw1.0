@@ -1567,7 +1567,7 @@ def _remap_path_for_user(path: str, target_home_dir: str) -> str:
     If *path* lives under ``Path.home()`` the corresponding prefix is swapped
     to *target_home_dir*; otherwise the path is returned unchanged.
 
-      /root/.qiqiclaw/qiqiclaw  -> /home/alice/.qiqiclaw/qiqiclaw
+      /root/.hermes/qiqiclaw  -> /home/alice/.hermes/qiqiclaw
       /opt/qiqiclaw                 -> /opt/qiqiclaw  (kept as-is)
 
     Note: this function intentionally does NOT resolve symlinks. A venv's
@@ -1592,24 +1592,24 @@ def _qiqiclaw_home_for_target_user(target_home_dir: str) -> str:
 
     When installing a system service via sudo, get_qiqiclaw_home() resolves to
     root's home.  This translates it to the target user's equivalent path:
-      /root/.qiqiclaw                    → /home/alice/.qiqiclaw
-      /root/.qiqiclaw/profiles/coder     → /home/alice/.qiqiclaw/profiles/coder
+      /root/.hermes                    -> /home/alice/.hermes
+      /root/.hermes/profiles/coder     -> /home/alice/.hermes/profiles/coder
       /opt/custom-qiqiclaw               → /opt/custom-qiqiclaw  (kept as-is)
     """
     current_hermes = get_qiqiclaw_home().resolve()
-    current_default = (Path.home() / ".qiqiclaw").resolve()
-    target_default = Path(target_home_dir) / ".qiqiclaw"
+    current_default = (Path.home() / ".hermes").resolve()
+    target_default = Path(target_home_dir) / ".hermes"
 
-    # Default ~/.qiqiclaw → remap to target user's default
+    # Default ~/.hermes -> remap to target user's default
     if current_hermes == current_default:
         return str(target_default)
 
-    # Profile or subdir of ~/.qiqiclaw → preserve the relative structure
+    # Profile or subdir of ~/.hermes -> preserve the relative structure
     try:
         relative = current_hermes.relative_to(current_default)
         return str(target_default / relative)
     except ValueError:
-        # Completely custom path (not under ~/.qiqiclaw) — keep as-is
+        # Completely custom path (not under ~/.hermes) -> keep as-is
         return str(current_hermes)
 
 

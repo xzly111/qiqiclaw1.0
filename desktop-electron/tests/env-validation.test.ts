@@ -9,7 +9,7 @@ async function loadConfigModule(): Promise<
   typeof import("../src/main/config")
 > {
   vi.resetModules();
-  vi.stubEnv("HERMES_HOME", testHome);
+  vi.stubEnv("QIQICLAW_HOME", testHome);
   return await import("../src/main/config");
 }
 

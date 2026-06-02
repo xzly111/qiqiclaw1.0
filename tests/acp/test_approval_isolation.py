@@ -145,7 +145,7 @@ class TestThreadLocalApprovalCallback:
         """ACP's ThreadPoolExecutor reuses threads. Two ACP sessions that land
         on the same reused thread must not share the interactive sudo password
         cache. The fix wraps each session in contextvars.copy_context() and
-        binds HERMES_SESSION_KEY per session, so the cache scope key differs
+        binds QIQICLAW_SESSION_KEY per session, so the cache scope key differs
         across sessions even when the underlying thread is identical.
         """
         import contextvars

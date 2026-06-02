@@ -8,9 +8,9 @@ import {
 } from "fs";
 import { isAbsolute, join, relative, resolve } from "path";
 import {
-  HERMES_HOME,
-  HERMES_PYTHON,
-  HERMES_REPO,
+  QIQICLAW_HOME,
+  QIQICLAW_PYTHON,
+  QIQICLAW_REPO,
   buildQiqiclawEnv,
   hermesCliArgs,
 } from "./installer";
@@ -136,7 +136,7 @@ function pathIsInside(parent: string, child: string): boolean {
 }
 
 function isProfileSkillFile(skillFile: string): boolean {
-  const profilesRoot = realOrResolved(join(HERMES_HOME, "profiles"));
+  const profilesRoot = realOrResolved(join(QIQICLAW_HOME, "profiles"));
   if (!pathIsInside(profilesRoot, skillFile)) return false;
 
   const parts = relative(profilesRoot, skillFile).split(/[\\/]+/);
@@ -149,8 +149,8 @@ function isProfileSkillFile(skillFile: string): boolean {
 
 function isAllowedSkillFile(skillFile: string): boolean {
   const allowedRoots = [
-    join(HERMES_HOME, "skills"),
-    join(HERMES_REPO, "skills"),
+    join(QIQICLAW_HOME, "skills"),
+    join(QIQICLAW_REPO, "skills"),
   ].map(realOrResolved);
 
   return (
@@ -183,10 +183,10 @@ export function getSkillContent(skillPath: string): string {
 export function searchSkills(query: string): SkillSearchResult[] {
   try {
     const output = execFileSync(
-      HERMES_PYTHON,
+      QIQICLAW_PYTHON,
       hermesCliArgs(["skills", "browse", "--query", query, "--json"]),
       {
-        cwd: HERMES_REPO,
+        cwd: QIQICLAW_REPO,
         env: buildQiqiclawEnv(),
         stdio: ["ignore", "pipe", "pipe"],
         timeout: 30000,
@@ -224,7 +224,7 @@ export function searchSkills(query: string): SkillSearchResult[] {
  * List bundled skills from the hermes-agent repo.
  */
 export function listBundledSkills(): SkillSearchResult[] {
-  const bundledDir = join(HERMES_REPO, "skills");
+  const bundledDir = join(QIQICLAW_REPO, "skills");
   if (!existsSync(bundledDir)) return [];
 
   const skills: SkillSearchResult[] = [];
@@ -344,8 +344,8 @@ export function installSkill(
       args.splice(process.platform === "win32" ? 2 : 1, 0, "-p", profile);
     }
 
-    const stdout = execFileSync(HERMES_PYTHON, args, {
-      cwd: HERMES_REPO,
+    const stdout = execFileSync(QIQICLAW_PYTHON, args, {
+      cwd: QIQICLAW_REPO,
       env: buildQiqiclawEnv(),
       stdio: "pipe",
       timeout: 60000,
@@ -372,8 +372,8 @@ export function uninstallSkill(name: string, profile?: string): SkillCliResult {
       args.splice(process.platform === "win32" ? 2 : 1, 0, "-p", profile);
     }
 
-    const stdout = execFileSync(HERMES_PYTHON, args, {
-      cwd: HERMES_REPO,
+    const stdout = execFileSync(QIQICLAW_PYTHON, args, {
+      cwd: QIQICLAW_REPO,
       env: buildQiqiclawEnv(),
       stdio: "pipe",
       timeout: 30000,

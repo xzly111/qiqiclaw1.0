@@ -107,7 +107,7 @@ def _coerce_gateway_timestamp(value: Any) -> Optional[float]:
 def _auto_continue_freshness_window() -> float:
     """Return the configured auto-continue freshness window in seconds.
 
-    Reads ``HERMES_AUTO_CONTINUE_FRESHNESS`` (bridged from
+    Reads ``QIQICLAW_AUTO_CONTINUE_FRESHNESS`` (bridged from
     ``config.yaml`` ``agent.gateway_auto_continue_freshness`` at gateway
     startup, same pattern as ``QIQI_CLAW_TIMEOUT``).  Falls back to the
     module default when unset or malformed.  Non-positive values disable
@@ -381,20 +381,20 @@ if _config_path.exists():
                 os.environ["QIQI_CLAW_TIMEOUT_WARNING"] = str(_agent_cfg["gateway_timeout_warning"])
             if "gateway_notify_interval" in _agent_cfg and "QIQI_CLAW_NOTIFY_INTERVAL" not in os.environ:
                 os.environ["QIQI_CLAW_NOTIFY_INTERVAL"] = str(_agent_cfg["gateway_notify_interval"])
-            if "restart_drain_timeout" in _agent_cfg and "HERMES_RESTART_DRAIN_TIMEOUT" not in os.environ:
+            if "restart_drain_timeout" in _agent_cfg and "QIQICLAW_RESTART_DRAIN_TIMEOUT" not in os.environ:
                 _set_legacy_env("RESTART_DRAIN_TIMEOUT", str(_agent_cfg["restart_drain_timeout"]))
             if (
                 "gateway_auto_continue_freshness" in _agent_cfg
-                and "HERMES_AUTO_CONTINUE_FRESHNESS" not in os.environ
+                and "QIQICLAW_AUTO_CONTINUE_FRESHNESS" not in os.environ
             ):
                 _set_legacy_env("AUTO_CONTINUE_FRESHNESS", str(
                     _agent_cfg["gateway_auto_continue_freshness"])
                 )
         _display_cfg = _cfg.get("display", {})
         if _display_cfg and isinstance(_display_cfg, dict):
-            if "busy_input_mode" in _display_cfg and "HERMES_GATEWAY_BUSY_INPUT_MODE" not in os.environ:
+            if "busy_input_mode" in _display_cfg and "QIQICLAW_GATEWAY_BUSY_INPUT_MODE" not in os.environ:
                 _set_legacy_env("GATEWAY_BUSY_INPUT_MODE", str(_display_cfg["busy_input_mode"]))
-            if "busy_ack_enabled" in _display_cfg and "HERMES_GATEWAY_BUSY_ACK_ENABLED" not in os.environ:
+            if "busy_ack_enabled" in _display_cfg and "QIQICLAW_GATEWAY_BUSY_ACK_ENABLED" not in os.environ:
                 _set_legacy_env("GATEWAY_BUSY_ACK_ENABLED", str(_display_cfg["busy_ack_enabled"]))
         # Timezone: bridge config.yaml → QIQICLAW_TIMEZONE env var.
         # QIQICLAW_TIMEZONE from .env takes precedence (already in os.environ).
@@ -1220,7 +1220,7 @@ class GatewayRunner:
                 timeout = float(raw)
             except ValueError:
                 logger.warning(
-                    "Ignoring invalid HERMES_GATEWAY_PLATFORM_CONNECT_TIMEOUT=%r",
+                    "Ignoring invalid QIQICLAW_GATEWAY_PLATFORM_CONNECT_TIMEOUT=%r",
                     raw,
                 )
             else:
@@ -1581,7 +1581,7 @@ class GatewayRunner:
     def _load_prefill_messages() -> List[Dict[str, Any]]:
         """Load ephemeral prefill messages from config or env var.
         
-        Checks HERMES_PREFILL_MESSAGES_FILE env var first, then falls back to
+        Checks QIQICLAW_PREFILL_MESSAGES_FILE env var first, then falls back to
         the prefill_messages_file key in ~/.qiqiclaw/config.yaml.
         Relative paths are resolved from ~/.qiqiclaw/.
         """
@@ -1619,7 +1619,7 @@ class GatewayRunner:
     def _load_ephemeral_system_prompt() -> str:
         """Load ephemeral system prompt from config or env var.
         
-        Checks HERMES_EPHEMERAL_SYSTEM_PROMPT env var first, then falls back to
+        Checks QIQICLAW_EPHEMERAL_SYSTEM_PROMPT env var first, then falls back to
         agent.system_prompt in ~/.qiqiclaw/config.yaml.
         """
         prompt = _legacy_env("EPHEMERAL_SYSTEM_PROMPT", "")
@@ -2496,7 +2496,7 @@ class GatewayRunner:
 
         # Register declarative shell hooks from cli-config.yaml.  Gateway
         # has no TTY, so consent has to come from one of the three opt-in
-        # channels (--accept-hooks on launch, HERMES_ACCEPT_HOOKS env var,
+        # channels (--accept-hooks on launch, QIQICLAW_ACCEPT_HOOKS env var,
         # or hooks_auto_accept: true in config.yaml).  We pass
         # accept_hooks=False here and let register_from_config resolve
         # the effective value from env + config itself — the CLI-side
@@ -3201,7 +3201,7 @@ class GatewayRunner:
         """
         # Read config once at boot. If the user flips the flag later, they
         # restart the gateway; same pattern as every other background
-        # watcher here. Honours HERMES_KANBAN_DISPATCH_IN_GATEWAY env var
+        # watcher here. Honours QIQICLAW_KANBAN_DISPATCH_IN_GATEWAY env var
         # as an escape hatch (false-y value disables without editing YAML).
         try:
             from qiqiclaw_cli.config import load_config as _load_config
@@ -3210,7 +3210,7 @@ class GatewayRunner:
             return
         env_override = _legacy_env("KANBAN_DISPATCH_IN_GATEWAY", "").strip().lower()
         if env_override in ("0", "false", "no", "off"):
-            logger.info("kanban dispatcher: disabled via HERMES_KANBAN_DISPATCH_IN_GATEWAY env")
+            logger.info("kanban dispatcher: disabled via QIQICLAW_KANBAN_DISPATCH_IN_GATEWAY env")
             return
 
         try:

@@ -11,7 +11,7 @@ Hermetic-test invariants enforced here (see AGENTS.md for rationale):
    CI. Code using ``Path.home() / ".qiqiclaw"`` instead of the canonical
    ``get_qiqiclaw_home()`` is a bug to fix at the callsite.)
 3. **Deterministic runtime.** TZ=UTC, LANG=C.UTF-8, PYTHONHASHSEED=0.
-4. **No HERMES_SESSION_* inheritance** — the agent's current gateway
+4. **No QIQICLAW_SESSION_* inheritance** — the agent's current gateway
    session must not leak into tests.
 
 These invariants make the local test run match CI closely. Gaps that
@@ -163,29 +163,29 @@ def _looks_like_credential(name: str) -> bool:
 _HERMES_BEHAVIORAL_VARS = frozenset({
     "QIQICLAW_YOLO_MODE",
     "QIQICLAW_INTERACTIVE",
-    "HERMES_QUIET",
-    "HERMES_TOOL_PROGRESS",
-    "HERMES_TOOL_PROGRESS_MODE",
+    "QIQICLAW_QUIET",
+    "QIQICLAW_TOOL_PROGRESS",
+    "QIQICLAW_TOOL_PROGRESS_MODE",
     "QIQICLAW_MAX_ITERATIONS",
-    "HERMES_SESSION_PLATFORM",
-    "HERMES_SESSION_CHAT_ID",
-    "HERMES_SESSION_CHAT_NAME",
-    "HERMES_SESSION_THREAD_ID",
-    "HERMES_SESSION_SOURCE",
-    "HERMES_SESSION_KEY",
+    "QIQICLAW_SESSION_PLATFORM",
+    "QIQICLAW_SESSION_CHAT_ID",
+    "QIQICLAW_SESSION_CHAT_NAME",
+    "QIQICLAW_SESSION_THREAD_ID",
+    "QIQICLAW_SESSION_SOURCE",
+    "QIQICLAW_SESSION_KEY",
     "QIQICLAW_GATEWAY_SESSION",
-    "HERMES_PLATFORM",
-    "HERMES_MODEL",
-    "HERMES_INFERENCE_MODEL",
-    "HERMES_INFERENCE_PROVIDER",
-    "HERMES_TUI_PROVIDER",
-    "HERMES_MANAGED",
-    "HERMES_DEV",
-    "HERMES_CONTAINER",
-    "HERMES_EPHEMERAL_SYSTEM_PROMPT",
+    "QIQICLAW_PLATFORM",
+    "QIQICLAW_MODEL",
+    "QIQICLAW_INFERENCE_MODEL",
+    "QIQICLAW_INFERENCE_PROVIDER",
+    "QIQICLAW_TUI_PROVIDER",
+    "QIQICLAW_MANAGED",
+    "QIQICLAW_DEV",
+    "QIQICLAW_CONTAINER",
+    "QIQICLAW_EPHEMERAL_SYSTEM_PROMPT",
     "QIQICLAW_TIMEZONE",
-    "HERMES_REDACT_SECRETS",
-    "HERMES_BACKGROUND_NOTIFICATIONS",
+    "QIQICLAW_REDACT_SECRETS",
+    "QIQICLAW_BACKGROUND_NOTIFICATIONS",
     "QIQICLAW_EXEC_ASK",
     "QIQICLAW_HOME_MODE",
     "TERMINAL_CWD",

@@ -50,7 +50,7 @@ logger = logging.getLogger(__name__)
 # Non-agentic model warning
 # ---------------------------------------------------------------------------
 
-_HERMES_MODEL_WARNING = (
+_QIQICLAW_MODEL_WARNING = (
     "Nous Research QiQi claw 3 & 4 models are NOT agentic and are not designed "
     "for use with QiQi claw. They lack the tool-calling capabilities "
     "required for agent workflows. Consider using an agentic model instead "
@@ -87,7 +87,7 @@ def is_nous_hermes_non_agentic(model_name: str) -> bool:
 def _check_hermes_model_warning(model_name: str) -> str:
     """Return a warning string if *model_name* is a Nous QiQi claw 3/4 chat model."""
     if is_nous_hermes_non_agentic(model_name):
-        return _HERMES_MODEL_WARNING
+        return _QIQICLAW_MODEL_WARNING
     return ""
 
 

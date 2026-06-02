@@ -7,6 +7,7 @@ def test_project_launcher_uses_desktop_compatible_home_default():
 
     assert 'Path.home() / ".hermes"' in src
     assert 'script_dir / ".qiqiclaw"' not in src
+    assert "HERMES_HOME" not in src
 
 
 def test_project_launcher_reexecs_venv_python_for_direct_runs():
@@ -22,9 +23,9 @@ def test_unix_installer_links_project_launcher_not_console_entrypoint():
     installer = Path(__file__).resolve().parents[1] / "scripts" / "install.sh"
     src = installer.read_text()
 
-    assert 'HERMES_BIN="$INSTALL_DIR/qiqiclaw"' in src
-    assert 'HERMES_BIN="$INSTALL_DIR/venv/bin/qiqiclaw"' not in src
-    assert 'ln -sf "$HERMES_BIN" "$command_link_dir/qiqiclaw"' in src
+    assert 'QIQICLAW_BIN="$INSTALL_DIR/qiqiclaw"' in src
+    assert 'HERMES_BIN=' not in src
+    assert 'ln -sf "$QIQICLAW_BIN" "$command_link_dir/qiqiclaw"' in src
 
 
 def test_windows_installer_creates_project_launcher_cmd():
@@ -33,21 +34,23 @@ def test_windows_installer_creates_project_launcher_cmd():
 
     assert '$launcherCmd = "$InstallDir\\qiqiclaw.cmd"' in src
     assert '"%QIQICLAW_PY%" "%~dp0qiqiclaw" %*' in src
+    assert "HERMES_HOME" not in src
+    assert "HermesHome" not in src
     assert '$qiqiclawBin = "$InstallDir"' in src
     assert '$qiqiclawBin = "$InstallDir\\venv\\Scripts"' not in src
 
 
-def test_node_bootstrap_uses_hermes_data_home_default():
+def test_node_bootstrap_uses_qiqiclaw_data_home_default():
     helper = Path(__file__).resolve().parents[1] / "scripts" / "lib" / "node-bootstrap.sh"
     src = helper.read_text()
 
-    assert 'QIQICLAW_HOME="${QIQICLAW_HOME:-${HERMES_HOME:-$HOME/.hermes}}"' in src
+    assert 'QIQICLAW_HOME="${QIQICLAW_HOME:-$HOME/.hermes}"' in src
+    assert "HERMES_HOME" not in src
     assert 'QIQICLAW_HOME="${QIQICLAW_HOME:-$HOME/.qiqiclaw}"' not in src
 
 
 def test_python_defaults_use_desktop_compatible_home(monkeypatch):
     monkeypatch.delenv("QIQICLAW_HOME", raising=False)
-    monkeypatch.delenv("HERMES_HOME", raising=False)
 
     from qiqiclaw_constants import get_default_qiqiclaw_root, get_qiqiclaw_home
 

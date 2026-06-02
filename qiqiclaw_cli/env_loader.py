@@ -152,7 +152,7 @@ def load_qiqiclaw_dotenv(
     """
     loaded: list[Path] = []
 
-    home_path = Path(qiqiclaw_home or os.getenv("QIQICLAW_HOME") or os.getenv("HERMES_HOME") or Path.home() / ".hermes")
+    home_path = Path(qiqiclaw_home or os.getenv("QIQICLAW_HOME") or Path.home() / ".hermes")
     user_env = home_path / ".env"
     project_env_path = Path(project_env) if project_env else None
 

@@ -23,7 +23,7 @@ vi.mock("electron", () => ({
 }));
 
 // We test the extracted pure functions by importing them.
-// Some functions depend on HERMES_HOME — we mock the module-level constants.
+// Some functions depend on QIQICLAW_HOME — we mock the module-level constants.
 
 const TEST_DIR = join(tmpdir(), `hermes-test-${Date.now()}`);
 
@@ -248,12 +248,12 @@ describe("OAuth credential discovery", () => {
     home: string,
   ): Promise<typeof import("../src/main/config")> {
     vi.resetModules();
-    process.env.HERMES_HOME = home;
+    process.env.QIQICLAW_HOME = home;
     return await import("../src/main/config");
   }
 
   afterEach(() => {
-    delete process.env.HERMES_HOME;
+    delete process.env.QIQICLAW_HOME;
     vi.resetModules();
   });
 

@@ -12,9 +12,9 @@ import { join } from "path";
 import http from "http";
 import https from "https";
 import {
-  HERMES_HOME,
-  HERMES_REPO,
-  HERMES_PYTHON,
+  QIQICLAW_HOME,
+  QIQICLAW_REPO,
+  QIQICLAW_PYTHON,
   buildQiqiclawEnv,
   hermesCliArgs,
 } from "./installer";
@@ -252,7 +252,7 @@ async function waitForApiServerReady(timeoutMs = 8000): Promise<boolean> {
 
 function ensureApiServerConfig(): void {
   try {
-    const configPath = join(HERMES_HOME, "config.yaml");
+    const configPath = join(QIQICLAW_HOME, "config.yaml");
     if (!existsSync(configPath)) return;
     const content = readFileSync(configPath, "utf-8");
     // If api_server is already configured, skip
@@ -908,10 +908,10 @@ function sendMessageViaCli(
     }
     const isAnthropicProtocol = modelApiMode === "anthropic_messages";
     if (isAnthropicProtocol) {
-      env.HERMES_INFERENCE_PROVIDER = "anthropic";
+      env.QIQICLAW_INFERENCE_PROVIDER = "anthropic";
       env.ANTHROPIC_BASE_URL = mc.baseUrl.replace(/\/+$/, "");
     } else {
-      env.HERMES_INFERENCE_PROVIDER = "custom";
+      env.QIQICLAW_INFERENCE_PROVIDER = "custom";
       env.OPENAI_BASE_URL = mc.baseUrl.replace(/\/+$/, "");
     }
 
@@ -962,8 +962,8 @@ function sendMessageViaCli(
     delete env.OPENROUTER_BASE_URL;
   }
 
-  const proc = spawn(HERMES_PYTHON, args, {
-    cwd: HERMES_REPO,
+  const proc = spawn(QIQICLAW_PYTHON, args, {
+    cwd: QIQICLAW_REPO,
     env,
     stdio: ["ignore", "pipe", "pipe"],
     ...HIDDEN_SUBPROCESS_OPTIONS,
@@ -1158,7 +1158,7 @@ export function startGateway(profile?: string): boolean {
   // Defensive: the local gateway is never the right thing to spawn in
   // remote/SSH mode — the user is pointing at an off-machine server.
   // Callers should already gate, but several IPC handlers historically
-  // forgot to (issue #266), and reaching `spawn(HERMES_PYTHON, …)` when
+  // forgot to (issue #266), and reaching `spawn(QIQICLAW_PYTHON, …)` when
   // there's no local hermes-agent install produces an uncaught ENOENT
   // that pops a generic error dialog.  Refuse cleanly here.
   if (isRemoteMode()) {
@@ -1173,16 +1173,16 @@ export function startGateway(profile?: string): boolean {
   // Pre-flight: verify the Python interpreter exists before attempting to
   // spawn. Without this check, spawn() fails with ENOENT and the error is
   // completely silent (stdio:"ignore", no error handler).
-  if (!existsSync(HERMES_PYTHON)) {
+  if (!existsSync(QIQICLAW_PYTHON)) {
     console.error(
-      `[gateway] Cannot start: Python interpreter not found at ${HERMES_PYTHON}. ` +
+      `[gateway] Cannot start: Python interpreter not found at ${QIQICLAW_PYTHON}. ` +
         "Is QiQiClaw installed?",
     );
     return false;
   }
-  if (!existsSync(HERMES_REPO)) {
+  if (!existsSync(QIQICLAW_REPO)) {
     console.error(
-      `[gateway] Cannot start: QiQiClaw engine files not found at ${HERMES_REPO}. ` +
+      `[gateway] Cannot start: QiQiClaw engine files not found at ${QIQICLAW_REPO}. ` +
         "Is QiQiClaw installed?",
     );
     return false;
@@ -1204,7 +1204,7 @@ export function startGateway(profile?: string): boolean {
 
   // Route stderr to a log file so startup errors are visible for debugging.
   // stdout is still ignored (the gateway daemonizes and writes its own logs).
-  const logDir = HERMES_HOME;
+  const logDir = QIQICLAW_HOME;
   try {
     mkdirSync(logDir, { recursive: true });
   } catch {
@@ -1214,10 +1214,10 @@ export function startGateway(profile?: string): boolean {
   const stderrStream = createWriteStream(logPath, { flags: "a" });
 
   gatewayProcess = spawn(
-    HERMES_PYTHON,
+    QIQICLAW_PYTHON,
     hermesCliArgs(["gateway", "--accept-hooks", "run"]),
     {
-      cwd: HERMES_REPO,
+      cwd: QIQICLAW_REPO,
       env: gatewayEnv,
       stdio: ["ignore", "ignore", stderrStream],
       detached: true,
@@ -1279,7 +1279,7 @@ function parsePidFromFile(pidFile: string): number | null {
  * isGatewayRunning() works regardless of which profile is active.
  */
 function gatewayPidPaths(): string[] {
-  const paths: string[] = [join(HERMES_HOME, "gateway.pid")];
+  const paths: string[] = [join(QIQICLAW_HOME, "gateway.pid")];
   const activeProfile = getActiveProfileNameSync();
   if (activeProfile && activeProfile !== "default") {
     paths.push(join(profileHome(activeProfile), "gateway.pid"));
@@ -1451,7 +1451,7 @@ export function restartGateway(profile?: string): void {
 
 export function restartInstalledGateway(profile?: string): Promise<boolean> {
   if (isRemoteMode()) return Promise.resolve(false);
-  if (!existsSync(HERMES_PYTHON) || !existsSync(HERMES_REPO)) {
+  if (!existsSync(QIQICLAW_PYTHON) || !existsSync(QIQICLAW_REPO)) {
     return Promise.resolve(false);
   }
 
@@ -1463,10 +1463,10 @@ export function restartInstalledGateway(profile?: string): Promise<boolean> {
 
   return new Promise((resolve) => {
     execFile(
-      HERMES_PYTHON,
+      QIQICLAW_PYTHON,
       args,
       {
-        cwd: HERMES_REPO,
+        cwd: QIQICLAW_REPO,
         env: buildQiqiclawEnv({ TERM: "dumb" }),
         timeout: 45000,
         ...HIDDEN_SUBPROCESS_OPTIONS,

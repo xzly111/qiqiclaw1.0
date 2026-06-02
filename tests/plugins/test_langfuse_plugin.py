@@ -110,7 +110,7 @@ class TestRuntimeGate:
         real_get = os.environ.get
 
         def tracking_get(key, default=None):
-            if key.startswith(("HERMES_LANGFUSE_", "LANGFUSE_")):
+            if key.startswith(("QIQICLAW_LANGFUSE_", "LANGFUSE_")):
                 called["n"] += 1
             return real_get(key, default)
 

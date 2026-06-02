@@ -144,17 +144,16 @@ def _user_data_roots() -> tuple[Path, ...]:
     """User data locations that would brick qiqiclaw on next launch if nuked.
 
     The qiqiclaw home root itself is listed first so command-level scans
-    catch ``rm -rf ~/.qiqiclaw`` even when no sub-path is spelled out.
-    Include explicit QIQICLAW_HOME/HERMES_HOME overrides and the project-local
-    .qiqiclaw copy that appears in portable/dev checkouts.
+    catch ``rm -rf ~/.hermes`` even when no sub-path is spelled out.
+    Include explicit QIQICLAW_HOME overrides and the project-local
+    .hermes copy that appears in portable/dev checkouts.
     """
     home = Path.home()
-    bases: list[Path] = [home / ".qiqiclaw"]
-    for env_name in ("QIQICLAW_HOME", "HERMES_HOME"):
-        val = os.environ.get(env_name, "").strip()
-        if val:
-            bases.append(Path(val).expanduser())
-    bases.append(PROJECT_ROOT / ".qiqiclaw")
+    bases: list[Path] = [home / ".hermes"]
+    val = os.environ.get("QIQICLAW_HOME", "").strip()
+    if val:
+        bases.append(Path(val).expanduser())
+    bases.append(PROJECT_ROOT / ".hermes")
 
     out: list[Path] = []
     seen: set[str] = set()

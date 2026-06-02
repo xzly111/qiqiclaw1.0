@@ -284,11 +284,11 @@ fi
 
 echo -e "${CYAN}→${NC} Setting up qiqiclaw command..."
 
-HERMES_BIN="$SCRIPT_DIR/venv/bin/qiqiclaw"
+QIQICLAW_BIN="$SCRIPT_DIR/qiqiclaw"
 COMMAND_LINK_DIR="$(get_command_link_dir)"
 COMMAND_LINK_DISPLAY_DIR="$(get_command_link_display_dir)"
 mkdir -p "$COMMAND_LINK_DIR"
-ln -sf "$HERMES_BIN" "$COMMAND_LINK_DIR/qiqiclaw"
+ln -sf "$QIQICLAW_BIN" "$COMMAND_LINK_DIR/qiqiclaw"
 echo -e "${GREEN}✓${NC} Symlinked qiqiclaw → $COMMAND_LINK_DISPLAY_DIR/qiqiclaw"
 
 if is_termux; then
@@ -336,17 +336,17 @@ fi
 # Seed bundled skills into $QIQICLAW_HOME/skills/
 # ============================================================================
 
-HERMES_SKILLS_DIR="${QIQICLAW_HOME:-${HERMES_HOME:-$HOME/.hermes}}/skills"
-mkdir -p "$HERMES_SKILLS_DIR"
+QIQICLAW_SKILLS_DIR="${QIQICLAW_HOME:-$HOME/.hermes}/skills"
+mkdir -p "$QIQICLAW_SKILLS_DIR"
 
 echo ""
-echo "Syncing bundled skills to $HERMES_SKILLS_DIR ..."
+echo "Syncing bundled skills to $QIQICLAW_SKILLS_DIR ..."
 if "$SCRIPT_DIR/venv/bin/python" "$SCRIPT_DIR/tools/skills_sync.py" 2>/dev/null; then
     echo -e "${GREEN}✓${NC} Skills synced"
 else
     # Fallback: copy if sync script fails (missing deps, etc.)
     if [ -d "$SCRIPT_DIR/skills" ]; then
-        cp -rn "$SCRIPT_DIR/skills/"* "$HERMES_SKILLS_DIR/" 2>/dev/null || true
+        cp -rn "$SCRIPT_DIR/skills/"* "$QIQICLAW_SKILLS_DIR/" 2>/dev/null || true
         echo -e "${GREEN}✓${NC} Skills copied"
     fi
 fi

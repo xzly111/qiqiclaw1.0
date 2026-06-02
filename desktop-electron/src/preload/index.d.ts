@@ -139,12 +139,12 @@ interface QiQiClawAPI {
   verifyInstall: () => Promise<boolean>;
   startInstall: () => Promise<{ success: boolean; error?: string }>;
   inspectInstallTarget: () => Promise<{
-    hermesHome: string;
+    qiqiclawHome: string;
     repoPath: string;
     state: "fresh" | "update" | "replace";
   }>;
-  validateHermesHome: (dir: string) => Promise<boolean>;
-  adoptHermesHome: (dir: string) => Promise<boolean>;
+  validateQiqiclawHome: (dir: string) => Promise<boolean>;
+  adoptQiqiclawHome: (dir: string) => Promise<boolean>;
   quitApp: () => Promise<void>;
   onInstallProgress: (
     callback: (progress: InstallProgress) => void,
@@ -176,7 +176,7 @@ interface QiQiClawAPI {
   setEnv: (key: string, value: string, profile?: string) => Promise<boolean>;
   getConfig: (key: string, profile?: string) => Promise<string | null>;
   setConfig: (key: string, value: string, profile?: string) => Promise<boolean>;
-  getHermesHome: (profile?: string) => Promise<string>;
+  getQiqiclawHome: (profile?: string) => Promise<string>;
   getModelConfig: (
     profile?: string,
   ) => Promise<{ provider: string; model: string; baseUrl: string }>;

@@ -783,7 +783,7 @@ class QiQiClawACPAgent(acp.Agent):
 
         def _run_agent() -> dict:
             nonlocal previous_approval_cb, previous_interactive
-            # Bind HERMES_SESSION_KEY for this session so per-session caches
+            # Bind QIQICLAW_SESSION_KEY for this session so per-session caches
             # (e.g. the interactive sudo password cache in tools.terminal_tool)
             # scope to the ACP session rather than leaking across sessions
             # that land on the same reused executor thread. This call runs
@@ -842,7 +842,7 @@ class QiQiClawACPAgent(acp.Agent):
         try:
             # Wrap the executor call in a fresh copy of the current context so
             # concurrent ACP sessions don't stomp on each other's ContextVar
-            # writes (HERMES_SESSION_KEY in particular — used by the
+            # writes (QIQICLAW_SESSION_KEY in particular — used by the
             # interactive sudo password cache scope).
             ctx = contextvars.copy_context()
             if inline_agent:

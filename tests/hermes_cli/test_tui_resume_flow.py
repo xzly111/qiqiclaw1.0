@@ -321,7 +321,7 @@ def test_launch_tui_exports_model_provider_and_toolsets(monkeypatch, main_mod):
     def fake_call(argv, cwd=None, env=None):
         nonlocal active_path_during_call
         captured.update({"argv": argv, "cwd": cwd, "env": env})
-        active_path_during_call = Path(env["HERMES_TUI_ACTIVE_SESSION_FILE"])
+        active_path_during_call = Path(env["QIQICLAW_TUI_ACTIVE_SESSION_FILE"])
         assert active_path_during_call.exists()
         return 1
 
@@ -331,12 +331,12 @@ def test_launch_tui_exports_model_provider_and_toolsets(monkeypatch, main_mod):
         main_mod._launch_tui(model="nous/qiqiclaw-test", provider="nous", toolsets="web, terminal")
 
     env = captured["env"]
-    assert env["HERMES_MODEL"] == "nous/qiqiclaw-test"
-    assert env["HERMES_INFERENCE_MODEL"] == "nous/qiqiclaw-test"
-    assert env["HERMES_TUI_PROVIDER"] == "nous"
-    assert env["HERMES_INFERENCE_PROVIDER"] == "nous"
-    assert env["HERMES_TUI_TOOLSETS"] == "web,terminal"
-    active_path = Path(env["HERMES_TUI_ACTIVE_SESSION_FILE"])
+    assert env["QIQICLAW_MODEL"] == "nous/qiqiclaw-test"
+    assert env["QIQICLAW_INFERENCE_MODEL"] == "nous/qiqiclaw-test"
+    assert env["QIQICLAW_TUI_PROVIDER"] == "nous"
+    assert env["QIQICLAW_INFERENCE_PROVIDER"] == "nous"
+    assert env["QIQICLAW_TUI_TOOLSETS"] == "web,terminal"
+    active_path = Path(env["QIQICLAW_TUI_ACTIVE_SESSION_FILE"])
     assert active_path.name.startswith("qiqiclaw-tui-active-session-")
     assert active_path.suffix == ".json"
     assert active_path_during_call == active_path

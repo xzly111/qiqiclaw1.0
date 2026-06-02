@@ -1,7 +1,7 @@
 """Tests for the Kanban tool surface (tools/kanban_tools.py).
 
 Verifies:
-  - Tools are gated on HERMES_KANBAN_TASK: a normal chat session sees
+  - Tools are gated on QIQICLAW_KANBAN_TASK: a normal chat session sees
     zero kanban tools in its schema; a worker session sees all seven.
   - Each handler's happy path.
   - Error paths (missing required args, bad metadata type, etc).
@@ -19,9 +19,9 @@ import pytest
 # ---------------------------------------------------------------------------
 
 def test_kanban_tools_hidden_without_env_var(monkeypatch, tmp_path):
-    """Normal `qiqiclaw chat` sessions (no HERMES_KANBAN_TASK) must have
+    """Normal `qiqiclaw chat` sessions (no QIQICLAW_KANBAN_TASK) must have
     zero kanban_* tools in their schema."""
-    monkeypatch.delenv("HERMES_KANBAN_TASK", raising=False)
+    monkeypatch.delenv("QIQICLAW_KANBAN_TASK", raising=False)
     home = tmp_path / ".qiqiclaw"
     home.mkdir()
     monkeypatch.setenv("QIQICLAW_HOME", str(home))
@@ -39,8 +39,8 @@ def test_kanban_tools_hidden_without_env_var(monkeypatch, tmp_path):
 
 
 def test_kanban_tools_visible_with_env_var(monkeypatch, tmp_path):
-    """Worker sessions (HERMES_KANBAN_TASK set) must have all 7 tools."""
-    monkeypatch.setenv("HERMES_KANBAN_TASK", "t_fake")
+    """Worker sessions (QIQICLAW_KANBAN_TASK set) must have all 7 tools."""
+    monkeypatch.setenv("QIQICLAW_KANBAN_TASK", "t_fake")
     home = tmp_path / ".qiqiclaw"
     home.mkdir()
     monkeypatch.setenv("QIQICLAW_HOME", str(home))
@@ -65,12 +65,12 @@ def test_kanban_tools_visible_with_env_var(monkeypatch, tmp_path):
 
 @pytest.fixture
 def worker_env(monkeypatch, tmp_path):
-    """Simulate being a worker: QIQICLAW_HOME isolated, HERMES_KANBAN_TASK set
+    """Simulate being a worker: QIQICLAW_HOME isolated, QIQICLAW_KANBAN_TASK set
     after we've created the task."""
     home = tmp_path / ".qiqiclaw"
     home.mkdir()
     monkeypatch.setenv("QIQICLAW_HOME", str(home))
-    monkeypatch.setenv("HERMES_PROFILE", "test-worker")
+    monkeypatch.setenv("QIQICLAW_PROFILE", "test-worker")
     from pathlib import Path as _Path
     monkeypatch.setattr(_Path, "home", lambda: tmp_path)
 
@@ -83,7 +83,7 @@ def worker_env(monkeypatch, tmp_path):
         kb.claim_task(conn, tid)
     finally:
         conn.close()
-    monkeypatch.setenv("HERMES_KANBAN_TASK", tid)
+    monkeypatch.setenv("QIQICLAW_KANBAN_TASK", tid)
     return tid
 
 
@@ -202,7 +202,7 @@ def test_comment_happy_path(worker_env):
     try:
         comments = kb.list_comments(conn, worker_env)
         assert len(comments) == 1
-        # Author defaults to HERMES_PROFILE env we set in the fixture
+        # Author defaults to QIQICLAW_PROFILE env we set in the fixture
         assert comments[0].author == "test-worker"
         assert comments[0].body == "hello thread"
     finally:
@@ -426,9 +426,9 @@ def test_worker_lifecycle_through_tools(worker_env):
 # ---------------------------------------------------------------------------
 
 def test_kanban_guidance_not_in_normal_prompt(monkeypatch, tmp_path):
-    """A normal chat session (no HERMES_KANBAN_TASK) must NOT have
+    """A normal chat session (no QIQICLAW_KANBAN_TASK) must NOT have
     KANBAN_GUIDANCE in its system prompt."""
-    monkeypatch.delenv("HERMES_KANBAN_TASK", raising=False)
+    monkeypatch.delenv("QIQICLAW_KANBAN_TASK", raising=False)
     home = tmp_path / ".qiqiclaw"
     home.mkdir()
     monkeypatch.setenv("QIQICLAW_HOME", str(home))
@@ -449,9 +449,9 @@ def test_kanban_guidance_not_in_normal_prompt(monkeypatch, tmp_path):
 
 
 def test_kanban_guidance_in_worker_prompt(monkeypatch, tmp_path):
-    """A worker session (HERMES_KANBAN_TASK set) MUST have the full
+    """A worker session (QIQICLAW_KANBAN_TASK set) MUST have the full
     lifecycle guidance in its system prompt."""
-    monkeypatch.setenv("HERMES_KANBAN_TASK", "t_fake")
+    monkeypatch.setenv("QIQICLAW_KANBAN_TASK", "t_fake")
     home = tmp_path / ".qiqiclaw"
     home.mkdir()
     monkeypatch.setenv("QIQICLAW_HOME", str(home))
@@ -481,7 +481,7 @@ def test_kanban_guidance_in_worker_prompt(monkeypatch, tmp_path):
 def test_kanban_guidance_prompt_size_bounded(monkeypatch, tmp_path):
     """Sanity: the guidance block is under 4 KB so it doesn't blow
     up the cached prompt."""
-    monkeypatch.setenv("HERMES_KANBAN_TASK", "t_fake")
+    monkeypatch.setenv("QIQICLAW_KANBAN_TASK", "t_fake")
     home = tmp_path / ".qiqiclaw"
     home.mkdir()
     monkeypatch.setenv("QIQICLAW_HOME", str(home))

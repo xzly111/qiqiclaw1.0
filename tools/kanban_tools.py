@@ -1,7 +1,7 @@
 """Kanban tools — structured tool-call surface for worker + orchestrator agents.
 
 These tools are only registered into the model's schema when the agent is
-running under the dispatcher (env var ``HERMES_KANBAN_TASK`` set). A
+running under the dispatcher (env var ``QIQICLAW_KANBAN_TASK`` set). A
 normal ``qiqiclaw chat`` session sees **zero** kanban tools in its schema.
 
 Why tools instead of just shelling out to ``qiqiclaw kanban``?
@@ -41,7 +41,7 @@ logger = logging.getLogger(__name__)
 # ---------------------------------------------------------------------------
 
 def _check_kanban_mode() -> bool:
-    """Tools are available iff the current process has ``HERMES_KANBAN_TASK``
+    """Tools are available iff the current process has ``QIQICLAW_KANBAN_TASK``
     set in its env, which the dispatcher sets when spawning a worker.
 
     Humans running ``qiqiclaw chat`` see zero kanban tools. Workers spawned
@@ -83,7 +83,7 @@ def _handle_show(args: dict, **kw) -> str:
     tid = _default_task_id(args.get("task_id"))
     if not tid:
         return tool_error(
-            "task_id is required (or set HERMES_KANBAN_TASK in the env)"
+            "task_id is required (or set QIQICLAW_KANBAN_TASK in the env)"
         )
     try:
         kb, conn = _connect()
@@ -153,7 +153,7 @@ def _handle_complete(args: dict, **kw) -> str:
     tid = _default_task_id(args.get("task_id"))
     if not tid:
         return tool_error(
-            "task_id is required (or set HERMES_KANBAN_TASK in the env)"
+            "task_id is required (or set QIQICLAW_KANBAN_TASK in the env)"
         )
     summary = args.get("summary")
     metadata = args.get("metadata")
@@ -191,7 +191,7 @@ def _handle_block(args: dict, **kw) -> str:
     tid = _default_task_id(args.get("task_id"))
     if not tid:
         return tool_error(
-            "task_id is required (or set HERMES_KANBAN_TASK in the env)"
+            "task_id is required (or set QIQICLAW_KANBAN_TASK in the env)"
         )
     reason = args.get("reason")
     if not reason or not str(reason).strip():
@@ -219,7 +219,7 @@ def _handle_heartbeat(args: dict, **kw) -> str:
     tid = _default_task_id(args.get("task_id"))
     if not tid:
         return tool_error(
-            "task_id is required (or set HERMES_KANBAN_TASK in the env)"
+            "task_id is required (or set QIQICLAW_KANBAN_TASK in the env)"
         )
     note = args.get("note")
     try:
@@ -360,7 +360,7 @@ def _handle_link(args: dict, **kw) -> str:
 # ---------------------------------------------------------------------------
 
 _DESC_TASK_ID_DEFAULT = (
-    "Task id. If omitted, defaults to HERMES_KANBAN_TASK from the env "
+    "Task id. If omitted, defaults to QIQICLAW_KANBAN_TASK from the env "
     "(the task the dispatcher spawned you to work on)."
 )
 
@@ -516,7 +516,7 @@ KANBAN_COMMENT_SCHEMA = {
                 "type": "string",
                 "description": (
                     "Override author name. Defaults to the current "
-                    "profile (HERMES_PROFILE env)."
+                    "profile (QIQICLAW_PROFILE env)."
                 ),
             },
         },
@@ -573,7 +573,7 @@ KANBAN_CREATE_SCHEMA = {
                 "type": "string",
                 "description": (
                     "Optional namespace for multi-project isolation. "
-                    "Defaults to HERMES_TENANT env if set."
+                    "Defaults to QIQICLAW_TENANT env if set."
                 ),
             },
             "priority": {

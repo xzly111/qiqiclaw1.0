@@ -9,7 +9,7 @@ import pytest
 
 @pytest.fixture(autouse=True)
 def clean_env(monkeypatch):
-    for key in ("HERMES_SESSION_PLATFORM",):
+    for key in ("QIQICLAW_SESSION_PLATFORM",):
         monkeypatch.delenv(key, raising=False)
 
 

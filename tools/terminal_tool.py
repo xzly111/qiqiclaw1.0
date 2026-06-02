@@ -268,7 +268,7 @@ def _get_sudo_password_cache_scope() -> str:
     try:
         from gateway.session_context import get_session_env
 
-        session_key = get_session_env("HERMES_SESSION_KEY", "")
+        session_key = get_session_env("QIQICLAW_SESSION_KEY", "")
     except Exception:
         session_key = _legacy_env("SESSION_KEY", "")
     if session_key:
@@ -504,8 +504,8 @@ def _prompt_for_sudo_password(timeout_seconds: int = 45) -> str:
     finally:
         if "QIQICLAW_SPINNER_PAUSE" in os.environ:
             del os.environ["QIQICLAW_SPINNER_PAUSE"]
-        if "HERMES_SPINNER_PAUSE" in os.environ:
-            del os.environ["HERMES_SPINNER_PAUSE"]
+        if "QIQICLAW_SPINNER_PAUSE" in os.environ:
+            del os.environ["QIQICLAW_SPINNER_PAUSE"]
 
 def _safe_command_preview(command: Any, limit: int = 200) -> str:
     """Return a log-safe preview for possibly-invalid command values."""
@@ -1993,12 +1993,12 @@ def terminal_tool(
                 # routed back to the correct chat/thread.
                 if background and (notify_on_complete or watch_patterns):
                     from gateway.session_context import get_session_env as _gse
-                    _gw_platform = _gse("HERMES_SESSION_PLATFORM", "")
+                    _gw_platform = _gse("QIQICLAW_SESSION_PLATFORM", "")
                     if _gw_platform:
-                        _gw_chat_id = _gse("HERMES_SESSION_CHAT_ID", "")
-                        _gw_thread_id = _gse("HERMES_SESSION_THREAD_ID", "")
-                        _gw_user_id = _gse("HERMES_SESSION_USER_ID", "")
-                        _gw_user_name = _gse("HERMES_SESSION_USER_NAME", "")
+                        _gw_chat_id = _gse("QIQICLAW_SESSION_CHAT_ID", "")
+                        _gw_thread_id = _gse("QIQICLAW_SESSION_THREAD_ID", "")
+                        _gw_user_id = _gse("QIQICLAW_SESSION_USER_ID", "")
+                        _gw_user_name = _gse("QIQICLAW_SESSION_USER_NAME", "")
                         proc_session.watcher_platform = _gw_platform
                         proc_session.watcher_chat_id = _gw_chat_id
                         proc_session.watcher_user_id = _gw_user_id

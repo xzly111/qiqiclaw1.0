@@ -42,14 +42,14 @@ class TestApprovalHeartbeat:
         self._saved_env = {
             k: os.environ.get(k)
             for k in ("QIQICLAW_GATEWAY_SESSION", "QIQICLAW_YOLO_MODE",
-                      "HERMES_SESSION_KEY")
+                      "QIQICLAW_SESSION_KEY")
         }
         os.environ.pop("QIQICLAW_YOLO_MODE", None)
         os.environ["QIQICLAW_GATEWAY_SESSION"] = "1"
         # The blocking wait path reads the session key via contextvar OR
         # os.environ fallback.  Contextvars don't propagate across threads
         # by default, so env var is the portable way to drive this in tests.
-        os.environ["HERMES_SESSION_KEY"] = self.SESSION_KEY
+        os.environ["QIQICLAW_SESSION_KEY"] = self.SESSION_KEY
 
     def teardown_method(self):
         for k, v in self._saved_env.items():
