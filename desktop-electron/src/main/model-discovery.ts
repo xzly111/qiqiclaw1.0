@@ -23,8 +23,7 @@ import {
   expectedEnvKeyForModel,
   HERMES_PYTHON,
   HERMES_REPO,
-  HERMES_HOME,
-  getEnhancedPath,
+  buildQiqiclawEnv,
 } from "./installer";
 // PROVIDER_BASE_URLS lives in its own module so `config.ts` can use the
 // same lookup without pulling in this whole file (and triggering a
@@ -94,7 +93,7 @@ const OAUTH_PROVIDER_CURATED: Record<string, string[]> = {
 // JSON array. `provider_model_ids` does the heavy lifting — curated
 // lists for most, plus a live account-aware query for openai-codex.
 const PROVIDER_MODELS_SNIPPET =
-  "import json,sys; from hermes_cli.models import provider_model_ids; " +
+  "import json,sys; from qiqiclaw_cli.models import provider_model_ids; " +
   "print(json.dumps(list(provider_model_ids(sys.argv[1]))))";
 
 /** Ask hermes-agent's `provider_model_ids` for a provider's models by
@@ -107,7 +106,7 @@ function runProviderModelIdsPython(provider: string): Promise<string[] | null> {
       ["-c", PROVIDER_MODELS_SNIPPET, provider],
       {
         cwd: HERMES_REPO,
-        env: { ...process.env, PATH: getEnhancedPath(), HERMES_HOME },
+        env: buildQiqiclawEnv(),
         timeout: 20_000,
         windowsHide: true,
       },

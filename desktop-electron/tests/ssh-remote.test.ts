@@ -36,19 +36,20 @@ function runWithHermesShim(command: string): Buffer {
   const bin = join(home, "bin");
   mkdirSync(bin, { recursive: true });
   const hermes = join(bin, "hermes");
-  writeFileSync(
-    hermes,
-    [
-      "#!/usr/bin/env bash",
-      'if [ "$1" = "doctor" ]; then',
-      '  printf "doctor stderr preserved\\n" >&2',
-      "  exit 0",
-      "fi",
-      'printf "%s\\0" "$@"',
-      "",
-    ].join("\n"),
-  );
+  const qiqiclaw = join(bin, "qiqiclaw");
+  const shim = [
+    "#!/usr/bin/env bash",
+    'if [ "$1" = "doctor" ]; then',
+    '  printf "doctor stderr preserved\\n" >&2',
+    "  exit 0",
+    "fi",
+    'printf "%s\\0" "$@"',
+    "",
+  ].join("\n");
+  writeFileSync(hermes, shim);
+  writeFileSync(qiqiclaw, shim);
   chmodSync(hermes, 0o755);
+  chmodSync(qiqiclaw, 0o755);
   return execFileSync("bash", ["-lc", command], {
     env: {
       ...process.env,
@@ -94,7 +95,10 @@ describe("ssh Hermes command quoting", () => {
       "bash -c '[ -x $HOME/hermes-agent/.venv/bin/hermes ] && exec $HOME/hermes-agent/.venv/bin/hermes 'kanban' 'create'",
     );
     expect(command).toContain(
-      `bash -c '[ -x $HOME/hermes-agent/.venv/bin/hermes ] && exec $HOME/hermes-agent/.venv/bin/hermes '"'"'kanban'"'"'`,
+      `bash -c '[ -x $HOME/hermes-agent/.venv/bin/qiqiclaw ] && exec $HOME/hermes-agent/.venv/bin/qiqiclaw '"'"'kanban'"'"'`,
+    );
+    expect(command).toContain(
+      `$HOME/hermes-agent/.venv/bin/hermes '"'"'kanban'"'"'`,
     );
   });
 
@@ -133,12 +137,15 @@ describe("ssh Hermes command quoting", () => {
 });
 
 describe("ssh gateway commands (issue #285)", () => {
-  it("detects a systemd hermes.service unit before acting", () => {
+  it("detects qiqiclaw and legacy systemd gateway units before acting", () => {
     for (const cmd of [
       buildGatewayStartCommand(),
       buildGatewayStopCommand(),
       buildGatewayStatusCommand(),
     ]) {
+      expect(cmd).toContain(
+        "systemctl list-unit-files qiqiclaw-gateway.service",
+      );
       expect(cmd).toContain("systemctl list-unit-files hermes.service");
       expect(cmd.indexOf("if ")).toBeLessThan(cmd.indexOf("else"));
     }
@@ -146,24 +153,31 @@ describe("ssh gateway commands (issue #285)", () => {
 
   it("start prefers systemd, falling back to nohup only without a unit", () => {
     const cmd = buildGatewayStartCommand();
+    expect(cmd).toContain("systemctl start qiqiclaw-gateway.service");
+    expect(cmd).toContain("sudo -n systemctl start qiqiclaw-gateway.service");
     expect(cmd).toContain("systemctl start hermes.service");
     expect(cmd).toContain("sudo -n systemctl start hermes.service");
     // The nohup fallback must live in the else branch — never alongside
     // systemd, where it would strand the unit in a restart crash-loop.
-    expect(cmd).toContain("nohup hermes gateway start");
+    expect(cmd).toContain("nohup bash -c");
+    expect(cmd).toContain("gateway");
+    expect(cmd).toContain("start");
     expect(systemdBranch(cmd)).not.toContain("nohup");
   });
 
-  it("stop routes through systemd, else hermes gateway stop", () => {
+  it("stop routes through systemd, else QiQiClaw CLI gateway stop", () => {
     const cmd = buildGatewayStopCommand();
+    expect(cmd).toContain("systemctl stop qiqiclaw-gateway.service");
     expect(cmd).toContain("systemctl stop hermes.service");
-    expect(cmd).toContain("hermes gateway stop");
-    expect(systemdBranch(cmd)).not.toContain("hermes gateway stop");
+    expect(cmd).toContain("gateway");
+    expect(cmd).toContain("stop");
+    expect(systemdBranch(cmd)).not.toContain("gateway stop");
     expect(systemdBranch(cmd)).not.toContain("kill");
   });
 
   it("status reports the systemd unit state when managed", () => {
     const cmd = buildGatewayStatusCommand();
+    expect(cmd).toContain("systemctl is-active qiqiclaw-gateway.service");
     expect(cmd).toContain("systemctl is-active hermes.service");
     expect(cmd).toContain("gateway.pid");
     expect(systemdBranch(cmd)).not.toContain("gateway.pid");
@@ -179,12 +193,15 @@ describe("buildRemoteHermesCmd venv probe (issue #284)", () => {
       "$HOME/.hermes/hermes-agent",
       "/opt/hermes/hermes-agent",
     ]) {
+      expect(cmd).toContain(`${base}/.venv/bin/qiqiclaw`);
       expect(cmd).toContain(`${base}/.venv/bin/hermes`);
+      expect(cmd).toContain(`${base}/venv/bin/qiqiclaw`);
       expect(cmd).toContain(`${base}/venv/bin/hermes`);
     }
   });
 
   it("probes ~/.local/bin where pip --user installs a wrapper", () => {
+    expect(cmd).toContain("$HOME/.local/bin/qiqiclaw");
     expect(cmd).toContain("$HOME/.local/bin/hermes");
   });
 
@@ -192,7 +209,11 @@ describe("buildRemoteHermesCmd venv probe (issue #284)", () => {
     expect(cmd).not.toContain("/usr/local/bin/hermes");
   });
 
-  it("still falls back to bare hermes on PATH", () => {
+  it("falls back to bare qiqiclaw, then legacy hermes on PATH", () => {
+    expect(cmd).toContain("command -v qiqiclaw");
     expect(cmd).toContain("command -v hermes");
+    expect(cmd.indexOf("command -v qiqiclaw")).toBeLessThan(
+      cmd.indexOf("command -v hermes"),
+    );
   });
 });

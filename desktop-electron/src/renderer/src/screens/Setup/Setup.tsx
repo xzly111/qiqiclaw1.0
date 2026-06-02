@@ -81,6 +81,13 @@ function Setup({
         configBaseUrl,
       );
 
+      const ready = await window.qiqiclawAPI.prepareLocalApi();
+      if (!ready.ok) {
+        setError(ready.error || t("setup.saveFailed"));
+        setSaving(false);
+        return;
+      }
+
       onComplete();
     } catch {
       setError(t("setup.saveFailed"));

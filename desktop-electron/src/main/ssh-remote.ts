@@ -243,7 +243,7 @@ export async function sshInstallSkill(
   try {
     const stdout = await sshExec(
       config,
-      `qiqiclaw skills install ${shellQuote(identifier)} --yes 2>&1`,
+      buildRemoteHermesCmd(["skills", "install", identifier, "--yes"], " 2>&1"),
       undefined,
       120000,
     );
@@ -260,7 +260,7 @@ export async function sshUninstallSkill(
   try {
     const stdout = await sshExec(
       config,
-      `qiqiclaw skills uninstall ${shellQuote(name)} 2>&1`,
+      buildRemoteHermesCmd(["skills", "uninstall", name], " 2>&1"),
     );
     return classifySkillCliOutput(stdout ?? "");
   } catch (err) {
@@ -275,7 +275,7 @@ export async function sshSearchSkills(
   try {
     const out = await sshExec(
       config,
-      `qiqiclaw skills browse --query ${shellQuote(query)} --json 2>/dev/null || echo "[]"`,
+      `${buildRemoteHermesCmd(["skills", "browse", "--query", query, "--json"], " 2>/dev/null")} || echo "[]"`,
     );
     const parsed = JSON.parse(out.trim() || "[]");
     if (Array.isArray(parsed)) {
@@ -1406,12 +1406,12 @@ export async function sshCreateProfile(
     if (clone) {
       await sshExec(
         config,
-        `hermes profiles create ${quoted} --clone-from default 2>&1 || mkdir -p ~/.hermes/profiles/${quoted}`,
+        `${buildRemoteHermesCmd(["profiles", "create", safe, "--clone-from", "default"], " 2>&1")} || mkdir -p ~/.hermes/profiles/${quoted}`,
       );
     } else {
       await sshExec(
         config,
-        `hermes profiles create ${quoted} 2>&1 || mkdir -p ~/.hermes/profiles/${quoted}`,
+        `${buildRemoteHermesCmd(["profiles", "create", safe], " 2>&1")} || mkdir -p ~/.hermes/profiles/${quoted}`,
       );
     }
     return true;
@@ -1430,7 +1430,7 @@ export async function sshDeleteProfile(
     const quoted = shellQuote(safe);
     await sshExec(
       config,
-      `hermes profiles delete ${quoted} --yes 2>&1 || rm -rf ~/.hermes/profiles/${quoted}`,
+      `${buildRemoteHermesCmd(["profiles", "delete", safe, "--yes"], " 2>&1")} || rm -rf ~/.hermes/profiles/${quoted}`,
     );
     return true;
   } catch {
@@ -1440,60 +1440,73 @@ export async function sshDeleteProfile(
 
 // ── Gateway ───────────────────────────────────────────────────────────────────
 //
-// In SSH mode the remote gateway may be owned by a systemd `hermes.service`
-// unit — the standard VPS installer sets this up. Starting our own detached
-// `nohup` gateway then strands that unit in a restart crash-loop (issue
-// #285). Each operation below therefore asks the remote, in a single shell
-// `if`, whether such a unit is installed and routes the request through
-// systemd when it is — one SSH round-trip, atomic decision. The command
-// strings are built by the exported helpers below so they can be unit
-// tested without a live host.
+// In SSH mode the remote gateway may be owned by a systemd unit. New
+// QiQiClaw installs use `qiqiclaw-gateway.service`; legacy Hermes installs
+// may still use `hermes.service`. Starting our own detached gateway beside
+// either unit can strand it in a restart crash-loop (issue #285), so gateway
+// lifecycle commands prefer systemd when a unit exists and only fall back to
+// an unmanaged CLI start when no unit is installed.
 
 /**
- * Shell test that succeeds when a systemd `hermes.service` unit file is
+ * Shell tests that succeed when a systemd gateway unit file is
  * installed on the remote. Safe on hosts without systemd: a missing
  * `systemctl` yields empty output, so the test simply fails and callers
  * fall back to the plain (`nohup` / pidfile) path.
  */
+const SYSTEMD_QIQICLAW_UNIT = "qiqiclaw-gateway.service";
+const SYSTEMD_HERMES_UNIT = "hermes.service";
+const SYSTEMD_QIQICLAW_UNIT_TEST =
+  `systemctl list-unit-files ${SYSTEMD_QIQICLAW_UNIT} 2>/dev/null | ` +
+  "grep -q '^qiqiclaw-gateway\\.service'";
 const SYSTEMD_HERMES_UNIT_TEST =
-  "systemctl list-unit-files hermes.service 2>/dev/null | " +
+  `systemctl list-unit-files ${SYSTEMD_HERMES_UNIT} 2>/dev/null | ` +
   "grep -q '^hermes\\.service'";
 
+function systemdStart(unit: string): string {
+  return (
+    `sudo -n systemctl start ${unit} 2>/dev/null || ` +
+    `systemctl start ${unit} 2>/dev/null || true`
+  );
+}
+
+function systemdStop(unit: string): string {
+  return (
+    `sudo -n systemctl stop ${unit} 2>/dev/null || ` +
+    `systemctl stop ${unit} 2>/dev/null || true`
+  );
+}
+
 /**
- * Command to start the remote gateway (issue #285). When a systemd
- * `hermes.service` exists it owns the lifecycle, so the request is handed
- * to systemd — `hermes.service` is a system unit, so `sudo` is tried first,
- * then a direct call for when the SSH user is root. If neither works the
- * command does nothing on purpose: an unmanaged `nohup` orphan that
- * crash-loops the systemd unit is worse than a gateway that simply did not
- * start (the status check will then report it as down). The detached
- * `nohup` start is used only when there is no unit to collide with.
+ * Command to start the remote gateway (issue #285). System units own the
+ * lifecycle when installed, so the request is handed to systemd. The detached
+ * CLI start is used only when there is no unit to collide with.
  */
 export function buildGatewayStartCommand(): string {
   return (
-    `if ${SYSTEMD_HERMES_UNIT_TEST}; then ` +
-    `sudo -n systemctl start hermes.service 2>/dev/null || ` +
-    `systemctl start hermes.service 2>/dev/null || true; ` +
+    `if ${SYSTEMD_QIQICLAW_UNIT_TEST}; then ` +
+    `${systemdStart(SYSTEMD_QIQICLAW_UNIT)}; ` +
+    `elif ${SYSTEMD_HERMES_UNIT_TEST}; then ` +
+    `${systemdStart(SYSTEMD_HERMES_UNIT)}; ` +
     `else ` +
-    `(nohup hermes gateway start > $HOME/.hermes/gateway.log 2>&1 &); ` +
+    `(nohup ${buildRemoteHermesCmd(["gateway", "start"])} > $HOME/.hermes/gateway.log 2>&1 &); ` +
     `fi`
   );
 }
 
 /**
  * Command to stop the remote gateway (issue #285). Routed through systemd
- * when a `hermes.service` unit exists, so the unit is left cleanly inactive
- * rather than the desktop killing a process systemd would just restart;
- * otherwise it falls back to `hermes gateway stop` and, last resort, the
- * recorded pid.
+ * when a gateway unit exists, so the unit is left cleanly inactive rather
+ * than the desktop killing a process systemd would just restart; otherwise
+ * it falls back to the CLI and, last resort, the recorded pid.
  */
 export function buildGatewayStopCommand(): string {
   return (
-    `if ${SYSTEMD_HERMES_UNIT_TEST}; then ` +
-    `sudo -n systemctl stop hermes.service 2>/dev/null || ` +
-    `systemctl stop hermes.service 2>/dev/null || true; ` +
+    `if ${SYSTEMD_QIQICLAW_UNIT_TEST}; then ` +
+    `${systemdStop(SYSTEMD_QIQICLAW_UNIT)}; ` +
+    `elif ${SYSTEMD_HERMES_UNIT_TEST}; then ` +
+    `${systemdStop(SYSTEMD_HERMES_UNIT)}; ` +
     `else ` +
-    `hermes gateway stop 2>/dev/null || ` +
+    `${buildRemoteHermesCmd(["gateway", "stop"], " 2>/dev/null")} || ` +
     `(if [ -f $HOME/.hermes/gateway.pid ]; then ` +
     `pid=$(python3 -c "import json; d=json.load(open('$HOME/.hermes/gateway.pid')); print(d['pid'] if isinstance(d,dict) else d)" 2>/dev/null); ` +
     `[ -n "$pid" ] && kill $pid 2>/dev/null; fi); true; ` +
@@ -1509,8 +1522,10 @@ export function buildGatewayStopCommand(): string {
  */
 export function buildGatewayStatusCommand(): string {
   return (
-    `if ${SYSTEMD_HERMES_UNIT_TEST}; then ` +
-    `systemctl is-active hermes.service 2>/dev/null || true; ` +
+    `if ${SYSTEMD_QIQICLAW_UNIT_TEST}; then ` +
+    `systemctl is-active ${SYSTEMD_QIQICLAW_UNIT} 2>/dev/null || true; ` +
+    `elif ${SYSTEMD_HERMES_UNIT_TEST}; then ` +
+    `systemctl is-active ${SYSTEMD_HERMES_UNIT} 2>/dev/null || true; ` +
     `else ` +
     `if [ -f $HOME/.hermes/gateway.pid ]; then ` +
     `pid=$(python3 -c "import json,sys; d=json.load(open('$HOME/.hermes/gateway.pid')); print(d.get('pid',d) if isinstance(d,dict) else d)" 2>/dev/null || cat $HOME/.hermes/gateway.pid); ` +
@@ -1883,7 +1898,7 @@ export async function sshListCachedSessions(
 // ── Doctor / diagnostics ──────────────────────────────────────────────────────
 
 // Build a remote shell command that invokes the QiQiClaw CLI, bypassing the
-// common `/usr/local/bin/hermes` sudo-wrapper that production installs ship.
+// common `/usr/local/bin/hermes` sudo-wrapper that legacy production installs ship.
 // That wrapper does `sudo -u hermes <venv>/bin/hermes "$@"`, and the sudoers
 // policy refuses to let the hermes service user run it as itself ("Sorry,
 // user hermes is not allowed to execute … as hermes"). The wrapper writes the
@@ -1891,34 +1906,42 @@ export async function sshListCachedSessions(
 // `hermes update`, `hermes dump`, and `hermes --version` when called over
 // SSH as the hermes user.
 //
-// Probe the well-known venv install paths first; fall back to bare `hermes`
-// on PATH only if none of those exist, preserving the old behavior for
-// non-installer deployments.
+// Probe the well-known venv install paths first; fall back to bare `qiqiclaw`
+// and then legacy `hermes` on PATH only if none of those exist, preserving
+// the old behavior for non-installer deployments.
 //
 // Each install base is probed with both `.venv` and `venv` — the venv
 // directory name is not fixed, and an install that uses the un-dotted
 // `venv` was otherwise invisible even when fully working (issue #284).
-// `~/.local/bin/hermes` is also probed, where `pip install --user` flows
-// place a wrapper. `command -v hermes` alone is not enough: the desktop's
+// `~/.local/bin/qiqiclaw` and `~/.local/bin/hermes` are also probed, where
+// `pip install --user` flows place wrappers. `command -v` alone is not enough:
+// the desktop's
 // non-interactive SSH does not source `~/.profile`/`~/.bashrc`, so any
 // PATH additions made there are not visible.
 //
 // Exported for unit testing the probe list without a live remote host.
 export function buildRemoteHermesCmd(args: string[], extraShell = ""): string {
   const candidates = [
+    "$HOME/hermes-agent/.venv/bin/qiqiclaw",
     "$HOME/hermes-agent/.venv/bin/hermes",
+    "$HOME/hermes-agent/venv/bin/qiqiclaw",
     "$HOME/hermes-agent/venv/bin/hermes",
+    "$HOME/.hermes/hermes-agent/.venv/bin/qiqiclaw",
     "$HOME/.hermes/hermes-agent/.venv/bin/hermes",
+    "$HOME/.hermes/hermes-agent/venv/bin/qiqiclaw",
     "$HOME/.hermes/hermes-agent/venv/bin/hermes",
+    "/opt/hermes/hermes-agent/.venv/bin/qiqiclaw",
     "/opt/hermes/hermes-agent/.venv/bin/hermes",
+    "/opt/hermes/hermes-agent/venv/bin/qiqiclaw",
     "/opt/hermes/hermes-agent/venv/bin/hermes",
+    "$HOME/.local/bin/qiqiclaw",
     "$HOME/.local/bin/hermes",
   ];
   const quotedArgs = args.map((a) => shellQuote(a)).join(" ");
   const probe = candidates
     .map((p) => `[ -x ${p} ] && exec ${p} ${quotedArgs}${extraShell}`)
     .join("; ");
-  const script = `${probe}; command -v hermes >/dev/null && exec hermes ${quotedArgs}${extraShell}; echo "ERR: hermes CLI not found on remote PATH or in any known venv location" >&2; exit 1`;
+  const script = `${probe}; command -v qiqiclaw >/dev/null && exec qiqiclaw ${quotedArgs}${extraShell}; command -v hermes >/dev/null && exec hermes ${quotedArgs}${extraShell}; echo "ERR: QiQiClaw CLI not found on remote PATH or in any known venv location" >&2; exit 1`;
   return `bash -c ${shellQuote(script)}`;
 }
 

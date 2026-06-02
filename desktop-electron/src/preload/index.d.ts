@@ -241,6 +241,9 @@ interface QiQiClawAPI {
   abortChat: () => Promise<void>;
   getApiServerKeyStatus: (profile?: string) => Promise<{ hasKey: boolean }>;
   generateApiServerKey: (profile?: string) => Promise<{ key: string }>;
+  prepareLocalApi: (
+    profile?: string,
+  ) => Promise<{ ok: boolean; error?: string }>;
   copyToClipboard: (text: string) => Promise<void>;
   onContextMenuCopyChat: (
     callback: (format: "text" | "markdown") => void,

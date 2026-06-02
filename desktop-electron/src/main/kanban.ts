@@ -3,8 +3,8 @@ import { join } from "path";
 import {
   HERMES_HOME,
   HERMES_PYTHON,
+  buildQiqiclawEnv,
   hermesCliArgs,
-  getEnhancedPath,
 } from "./installer";
 import { isRemoteOnlyMode } from "./qiqiclaw";
 import { getConnectionConfig } from "./config";
@@ -128,7 +128,7 @@ async function runKanban(
   const execOpts: ExecFileOptions = {
     cwd: join(HERMES_HOME, "hermes-agent"),
     timeout: opts.timeoutMs ?? KANBAN_TIMEOUT_MS,
-    env: { ...process.env, PATH: getEnhancedPath() },
+    env: buildQiqiclawEnv(),
     maxBuffer: 16 * 1024 * 1024,
   };
 

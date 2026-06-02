@@ -54,6 +54,9 @@ import {
   testRemoteConnection,
   stopHealthPolling,
   restartGateway,
+  restartInstalledGateway,
+  stopInstalledGatewayService,
+  ensureLocalApiUsable,
   ensureSshTunnelIfNeeded,
   setSshRemoteApiKey,
   getRemoteAuthHeader,
@@ -390,6 +393,19 @@ function createWindow(): void {
   }
 }
 
+async function ensureApiServerKey(profile?: string): Promise<string> {
+  const existing = getApiServerKey(profile);
+  if (existing) return existing;
+
+  const { randomUUID } = await import("crypto");
+  const key = `desk-${randomUUID()}`;
+  setEnvValue("API_SERVER_KEY", key, profile);
+  if (profile && profile !== "default") {
+    setEnvValue("API_SERVER_KEY", key);
+  }
+  return key;
+}
+
 function setupIPC(): void {
   // Installation
   ipcMain.handle("check-install", () => {
@@ -400,9 +416,14 @@ function setupIPC(): void {
 
   ipcMain.handle("start-install", async (event) => {
     try {
+      await stopInstalledGatewayService();
       await runInstall((progress: InstallProgress) => {
         event.sender.send("install-progress", progress);
       }, mainWindow);
+      await ensureApiServerKey();
+      const restarted = await restartInstalledGateway();
+      if (!restarted) restartGateway();
+      await ensureLocalApiUsable();
       return { success: true };
     } catch (err) {
       return { success: false, error: (err as Error).message };
@@ -450,8 +471,8 @@ function setupIPC(): void {
           step: 1,
           totalSteps: 1,
           title: "Updating remote QiQiClaw",
-          detail: "Running hermes update over SSH...",
-          log: "Running hermes update over SSH...\n",
+          detail: "Running QiQiClaw update over SSH...",
+          log: "Running QiQiClaw update over SSH...\n",
         });
         await sshRunUpdate(conn.ssh);
         await sshStartGateway(conn.ssh);
@@ -640,24 +661,28 @@ function setupIPC(): void {
   ipcMain.handle(
     "generate-api-server-key",
     async (_event, profile?: string) => {
-      const { randomUUID } = await import("crypto");
-      const key = `desk-${randomUUID()}`;
-      // Write to both the active profile .env and the default .env so the
-      // gateway (which reads the profile .env) and the desktop (which reads
-      // the default .env as fallback) both see the same key.
-      setEnvValue("API_SERVER_KEY", key, profile);
-      if (profile && profile !== "default") {
-        setEnvValue("API_SERVER_KEY", key);
-      }
-      // Restart gateway so it picks up the new key immediately.
-      if (isGatewayRunning()) {
-        stopGateway();
-        await new Promise<void>((r) => setTimeout(r, 800));
-        startGateway(profile);
+      const key = await ensureApiServerKey(profile);
+      // Restart gateway so it picks up the new key immediately. Prefer the
+      // installed CLI/systemd path; fall back to the app-managed gateway.
+      const restarted = await restartInstalledGateway(profile);
+      if (!restarted && isGatewayRunning()) {
+        restartGateway(profile);
       }
       return { key };
     },
   );
+
+  ipcMain.handle("prepare-local-api", async (_event, profile?: string) => {
+    if (isRemoteMode()) return { ok: true };
+    await ensureApiServerKey(profile);
+    const restarted = await restartInstalledGateway(profile);
+    if (!restarted && !isGatewayRunning()) {
+      startGateway(profile);
+    } else if (!restarted && isGatewayRunning()) {
+      restartGateway(profile);
+    }
+    return ensureLocalApiUsable(profile);
+  });
 
   // Connection mode (local / remote / ssh)
   ipcMain.handle("is-remote-mode", () => isRemoteMode());
@@ -1718,13 +1743,13 @@ function buildMenu(): void {
         {
           label: "QiQiClaw on GitHub",
           click: (): void => {
-            openExternalUrl("https://github.com/qiqiclaw/qiqiclaw/");
+            openExternalUrl("https://github.com/xzly111/qiqiclaw");
           },
         },
         {
           label: "Report an Issue",
           click: (): void => {
-            openExternalUrl("https://github.com/qiqiclaw/qiqiclaw-desktop/issues");
+            openExternalUrl("https://github.com/xzly111/qiqiclaw/issues");
           },
         },
       ],

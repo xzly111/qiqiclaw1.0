@@ -29,7 +29,16 @@ vi.mock("../src/main/hermes", () => ({
 vi.mock("../src/main/installer", () => ({
   HERMES_HOME: "C:/hermes",
   HERMES_PYTHON: "C:/hermes/hermes-agent/venv/Scripts/pythonw.exe",
-  hermesCliArgs: (args: string[] = []) => ["-m", "hermes_cli.main", ...args],
+  buildQiqiclawEnv: (extra: Record<string, string> = {}) => ({
+    HERMES_HOME: "C:/hermes",
+    QIQICLAW_HOME: "C:/hermes",
+    ...extra,
+  }),
+  hermesCliArgs: (args: string[] = []) => [
+    "-m",
+    "qiqiclaw_cli.main",
+    ...args,
+  ],
 }));
 
 describe("createCronJob", () => {
@@ -50,7 +59,7 @@ describe("createCronJob", () => {
     expect(execFileSpy).toHaveBeenCalledTimes(1);
     expect(execFileSpy.mock.calls[0][1]).toEqual([
       "-m",
-      "hermes_cli.main",
+      "qiqiclaw_cli.main",
       "cron",
       "create",
       "7 17 * * *",
@@ -61,5 +70,11 @@ describe("createCronJob", () => {
       "telegram",
     ]);
     expect(execFileSpy.mock.calls[0][1]).not.toContain("--");
+    expect(execFileSpy.mock.calls[0][2]).toMatchObject({
+      env: expect.objectContaining({
+        HERMES_HOME: "C:/hermes",
+        QIQICLAW_HOME: "C:/hermes",
+      }),
+    });
   });
 });

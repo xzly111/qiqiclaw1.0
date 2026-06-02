@@ -1,4 +1,4 @@
-import { ChildProcess, spawn } from "child_process";
+import { ChildProcess, execFile, spawn } from "child_process";
 import { randomUUID } from "crypto";
 import {
   existsSync,
@@ -9,15 +9,14 @@ import {
   createWriteStream,
 } from "fs";
 import { join } from "path";
-import { homedir } from "os";
 import http from "http";
 import https from "https";
 import {
   HERMES_HOME,
   HERMES_REPO,
   HERMES_PYTHON,
+  buildQiqiclawEnv,
   hermesCliArgs,
-  getEnhancedPath,
 } from "./installer";
 import {
   getApiServerKey,
@@ -850,10 +849,7 @@ function sendMessageViaCli(
   }
 
   const env: Record<string, string> = {
-    ...(process.env as Record<string, string>),
-    PATH: getEnhancedPath(),
-    HOME: homedir(),
-    HERMES_HOME: HERMES_HOME,
+    ...(buildQiqiclawEnv() as Record<string, string>),
     PYTHONUNBUFFERED: "1",
   };
 
@@ -1194,10 +1190,7 @@ export function startGateway(profile?: string): boolean {
 
   // Build gateway env with profile API keys
   const gatewayEnv: Record<string, string> = {
-    ...(process.env as Record<string, string>),
-    PATH: getEnhancedPath(),
-    HOME: homedir(),
-    HERMES_HOME: HERMES_HOME,
+    ...(buildQiqiclawEnv() as Record<string, string>),
     API_SERVER_ENABLED: "true", // Ensure API server starts with gateway
   };
 
@@ -1220,13 +1213,17 @@ export function startGateway(profile?: string): boolean {
   const logPath = join(logDir, "gateway-stderr.log");
   const stderrStream = createWriteStream(logPath, { flags: "a" });
 
-  gatewayProcess = spawn(HERMES_PYTHON, hermesCliArgs(["gateway"]), {
-    cwd: HERMES_REPO,
-    env: gatewayEnv,
-    stdio: ["ignore", "ignore", stderrStream],
-    detached: true,
-    ...HIDDEN_SUBPROCESS_OPTIONS,
-  });
+  gatewayProcess = spawn(
+    HERMES_PYTHON,
+    hermesCliArgs(["gateway", "--accept-hooks", "run"]),
+    {
+      cwd: HERMES_REPO,
+      env: gatewayEnv,
+      stdio: ["ignore", "ignore", stderrStream],
+      detached: true,
+      ...HIDDEN_SUBPROCESS_OPTIONS,
+    },
+  );
 
   gatewayProcess.on("error", (err) => {
     console.error("[gateway] Failed to spawn gateway process:", err.message);
@@ -1372,6 +1369,74 @@ export function testRemoteConnection(
   });
 }
 
+export async function ensureLocalApiUsable(
+  profile?: string,
+  timeoutMs = 15000,
+): Promise<{ ok: boolean; error?: string }> {
+  if (isRemoteMode()) return { ok: true };
+  ensureInitialized();
+
+  if (!isGatewayRunning()) {
+    startGateway(profile);
+  }
+
+  if (!(await waitForApiServerReady(timeoutMs))) {
+    return {
+      ok: false,
+      error: "QiQiClaw gateway did not become ready on 127.0.0.1:8642.",
+    };
+  }
+
+  const apiServerKey = getApiServerKey(profile);
+  const headers: Record<string, string> = {};
+  if (apiServerKey) headers.Authorization = `Bearer ${apiServerKey}`;
+
+  return new Promise((resolve) => {
+    const req = http.request(
+      `${LOCAL_API_URL}/v1/models`,
+      { method: "GET", timeout: 5000, headers },
+      (res) => {
+        let body = "";
+        res.setEncoding("utf-8");
+        res.on("data", (chunk) => {
+          body += chunk;
+        });
+        res.on("end", () => {
+          if (res.statusCode !== 200) {
+            resolve({
+              ok: false,
+              error: `QiQiClaw API /v1/models returned HTTP ${res.statusCode}.`,
+            });
+            return;
+          }
+          try {
+            const parsed = JSON.parse(body) as { data?: unknown };
+            if (Array.isArray(parsed.data)) {
+              apiServerAvailable = true;
+              resolve({ ok: true });
+              return;
+            }
+          } catch {
+            /* handled below */
+          }
+          resolve({
+            ok: false,
+            error: "QiQiClaw API /v1/models returned an invalid response.",
+          });
+        });
+      },
+    );
+    req.on("error", (err) => {
+      resolve({ ok: false, error: `QiQiClaw API request failed: ${err.message}` });
+    });
+    req.on("timeout", () => {
+      req.destroy();
+      resolve({ ok: false, error: "QiQiClaw API /v1/models timed out." });
+    });
+    req.end();
+  });
+}
+
 export function restartGateway(profile?: string): void {
   // Same defensive gate as startGateway — the local gateway has no role
   // in remote/SSH mode.  Cheap to check; catches IPC paths that don't
@@ -1382,4 +1447,64 @@ export function restartGateway(profile?: string): void {
   setTimeout(() => {
     startGateway(profile);
   }, 500);
+}
+
+export function restartInstalledGateway(profile?: string): Promise<boolean> {
+  if (isRemoteMode()) return Promise.resolve(false);
+  if (!existsSync(HERMES_PYTHON) || !existsSync(HERMES_REPO)) {
+    return Promise.resolve(false);
+  }
+
+  const args = hermesCliArgs();
+  if (profile && profile !== "default") {
+    args.push("-p", profile);
+  }
+  args.push("gateway", "restart");
+
+  return new Promise((resolve) => {
+    execFile(
+      HERMES_PYTHON,
+      args,
+      {
+        cwd: HERMES_REPO,
+        env: buildQiqiclawEnv({ TERM: "dumb" }),
+        timeout: 45000,
+        ...HIDDEN_SUBPROCESS_OPTIONS,
+      },
+      (error, stdout, stderr) => {
+        if (error) {
+          console.error(
+            "[gateway] CLI restart failed:",
+            stripAnsi(stderr || stdout || error.message).slice(0, 500),
+          );
+          resolve(false);
+          return;
+        }
+        apiServerAvailable = false;
+        startHealthPolling();
+        resolve(true);
+      },
+    );
+  });
+}
+
+export function stopInstalledGatewayService(): Promise<boolean> {
+  if (isRemoteMode() || process.platform === "win32") {
+    return Promise.resolve(false);
+  }
+
+  return new Promise((resolve) => {
+    execFile(
+      "systemctl",
+      ["--user", "stop", "qiqiclaw-gateway.service"],
+      {
+        env: buildQiqiclawEnv(),
+        timeout: 15000,
+        ...HIDDEN_SUBPROCESS_OPTIONS,
+      },
+      (error) => {
+        resolve(!error);
+      },
+    );
+  });
 }

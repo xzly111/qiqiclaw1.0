@@ -1,11 +1,9 @@
 import { spawn, type ChildProcess } from "child_process";
-import { homedir } from "os";
 import {
   HERMES_PYTHON,
   HERMES_REPO,
-  HERMES_HOME,
   hermesCliArgs,
-  getEnhancedPath,
+  buildQiqiclawEnv,
 } from "./installer";
 import { HIDDEN_SUBPROCESS_OPTIONS } from "./process-options";
 import { stripAnsi } from "./utils";
@@ -115,13 +113,7 @@ export function runHermesAuthLogin(
     try {
       proc = spawn(HERMES_PYTHON, hermesCliArgs(subArgs), {
         cwd: HERMES_REPO,
-        env: {
-          ...process.env,
-          PATH: getEnhancedPath(),
-          HOME: homedir(),
-          HERMES_HOME,
-          TERM: "dumb",
-        },
+        env: buildQiqiclawEnv({ TERM: "dumb" }),
         stdio: ["ignore", "pipe", "pipe"],
         ...HIDDEN_SUBPROCESS_OPTIONS,
       });

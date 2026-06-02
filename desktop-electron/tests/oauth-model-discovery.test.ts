@@ -41,6 +41,11 @@ vi.mock("../src/main/installer", () => ({
   HERMES_REPO: "/tmp/hermes-repo",
   HERMES_HOME: "/tmp/hermes-home",
   getEnhancedPath: () => process.env.PATH || "",
+  buildQiqiclawEnv: (extra: Record<string, string> = {}) => ({
+    HERMES_HOME: "/tmp/hermes-home",
+    QIQICLAW_HOME: "/tmp/hermes-home",
+    ...extra,
+  }),
 }));
 
 vi.mock("../src/main/config", () => ({

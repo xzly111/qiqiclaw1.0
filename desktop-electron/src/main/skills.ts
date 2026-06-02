@@ -7,13 +7,12 @@ import {
   statSync,
 } from "fs";
 import { isAbsolute, join, relative, resolve } from "path";
-import { homedir } from "os";
 import {
   HERMES_HOME,
   HERMES_PYTHON,
   HERMES_REPO,
+  buildQiqiclawEnv,
   hermesCliArgs,
-  getEnhancedPath,
 } from "./installer";
 import { isValidNamedProfileName, profileHome } from "./utils";
 import { HIDDEN_SUBPROCESS_OPTIONS } from "./process-options";
@@ -188,12 +187,7 @@ export function searchSkills(query: string): SkillSearchResult[] {
       hermesCliArgs(["skills", "browse", "--query", query, "--json"]),
       {
         cwd: HERMES_REPO,
-        env: {
-          ...process.env,
-          PATH: getEnhancedPath(),
-          HOME: homedir(),
-          HERMES_HOME,
-        },
+        env: buildQiqiclawEnv(),
         stdio: ["ignore", "pipe", "pipe"],
         timeout: 30000,
         ...HIDDEN_SUBPROCESS_OPTIONS,
@@ -352,12 +346,7 @@ export function installSkill(
 
     const stdout = execFileSync(HERMES_PYTHON, args, {
       cwd: HERMES_REPO,
-      env: {
-        ...process.env,
-        PATH: getEnhancedPath(),
-        HOME: homedir(),
-        HERMES_HOME,
-      },
+      env: buildQiqiclawEnv(),
       stdio: "pipe",
       timeout: 60000,
       ...HIDDEN_SUBPROCESS_OPTIONS,
@@ -385,12 +374,7 @@ export function uninstallSkill(name: string, profile?: string): SkillCliResult {
 
     const stdout = execFileSync(HERMES_PYTHON, args, {
       cwd: HERMES_REPO,
-      env: {
-        ...process.env,
-        PATH: getEnhancedPath(),
-        HOME: homedir(),
-        HERMES_HOME,
-      },
+      env: buildQiqiclawEnv(),
       stdio: "pipe",
       timeout: 30000,
       ...HIDDEN_SUBPROCESS_OPTIONS,

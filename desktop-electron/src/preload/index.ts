@@ -247,6 +247,11 @@ const qiqiclawAPI = {
   generateApiServerKey: (profile?: string): Promise<{ key: string }> =>
     ipcRenderer.invoke("generate-api-server-key", profile),
 
+  prepareLocalApi: (
+    profile?: string,
+  ): Promise<{ ok: boolean; error?: string }> =>
+    ipcRenderer.invoke("prepare-local-api", profile),
+
   copyToClipboard: (text: string): Promise<void> =>
     ipcRenderer.invoke("copy-to-clipboard", text),
 
