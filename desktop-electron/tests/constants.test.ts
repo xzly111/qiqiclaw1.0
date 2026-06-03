@@ -18,7 +18,7 @@ describe("PROVIDERS", () => {
     });
   });
 
-  it("includes all v0.9.0 providers", () => {
+  it("includes supported model providers", () => {
     const values = PROVIDERS.options.map((o) => o.value);
     expect(values).toContain("openrouter");
     expect(values).toContain("anthropic");
@@ -30,6 +30,9 @@ describe("PROVIDERS", () => {
     expect(values).toContain("qwen");
     expect(values).toContain("minimax");
     expect(values).toContain("custom");
+    expect(values).toContain("qwen-oauth");
+    expect(values).toContain("google-gemini-cli");
+    expect(values).toContain("minimax-oauth");
   });
 
   it("has labels for every non-auto provider option", () => {

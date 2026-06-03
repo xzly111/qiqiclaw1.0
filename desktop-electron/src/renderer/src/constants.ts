@@ -43,9 +43,9 @@ export const PROVIDERS = {
     { value: "qwen", label: "Qwen" },
     { value: "minimax", label: "MiniMax" },
     { value: "nous", label: "constants.nousName" },
-    // Subscription / OAuth plans
-    // openai-codex is listed once above (first-party group) via #102 —
-    // not repeated here to avoid a duplicate <option> value.
+    // Subscription / OAuth plan providers stay available to model selection
+    // and auth flows, but the Providers screen does not render a dedicated
+    // "Subscription / OAuth Plans" module.
     { value: "qwen-oauth", label: "Qwen (OAuth)" },
     { value: "google-gemini-cli", label: "Gemini (CLI OAuth)" },
     { value: "minimax-oauth", label: "MiniMax (OAuth)" },
@@ -198,10 +198,10 @@ export const PROVIDERS = {
   ],
 };
 
-// Subscription / OAuth-plan providers — these authenticate through an
-// interactive browser login (`qiqiclaw auth add <id> --type oauth`) rather
-// than a static API key. The Providers screen renders a "Sign in" card
-// for each. Values must match QiQiClaw's provider registry.
+// Subscription / OAuth-plan providers authenticate through an interactive
+// browser login (`qiqiclaw auth add <id> --type oauth`) rather than a static
+// API key. Kept for compatibility with auth/model flows; Providers.tsx no
+// longer renders these as a visible section.
 export interface OAuthProviderDef {
   id: string;
   name: string;
@@ -225,10 +225,6 @@ export const OAUTH_PROVIDERS: OAuthProviderDef[] = [
     name: "MiniMax (OAuth)",
     desc: "providers.oauth.minimaxDesc",
   },
-  // Nous Portal OAuth — issue #367 Bug 2. The engine's
-  // PROVIDER_REGISTRY registers `nous` with auth_type="oauth_device_code";
-  // without this card the only way to trigger the sign-in flow was
-  // `qiqiclaw auth add nous --type oauth` from PowerShell.
   {
     id: "nous",
     name: "Nous Portal (OAuth)",
@@ -500,16 +496,22 @@ export const SETTINGS_SECTIONS: SectionDef[] = [
         hint: "constants.firecrawlHint",
       },
       {
+        key: "FIRECRAWL_API_URL",
+        label: "constants.firecrawlApiUrl",
+        type: "text",
+        hint: "constants.firecrawlUrlHint",
+      },
+      {
         key: "FAL_KEY",
         label: "constants.falKey",
         type: "password",
         hint: "constants.falHint",
       },
       {
-        key: "HONCHO_API_KEY",
-        label: "constants.honchoApiKey",
+        key: "GITHUB_TOKEN",
+        label: "constants.githubToken",
         type: "password",
-        hint: "constants.honchoHint",
+        hint: "constants.githubTokenHint",
       },
     ],
   },
@@ -528,6 +530,24 @@ export const SETTINGS_SECTIONS: SectionDef[] = [
         type: "text",
         hint: "constants.browserbaseProjectHint",
       },
+      {
+        key: "BROWSER_USE_API_KEY",
+        label: "constants.browserUseApiKey",
+        type: "password",
+        hint: "constants.browserUseHint",
+      },
+      {
+        key: "FIRECRAWL_BROWSER_TTL",
+        label: "constants.firecrawlBrowserTtl",
+        type: "text",
+        hint: "constants.firecrawlBrowserTtlHint",
+      },
+      {
+        key: "CAMOFOX_URL",
+        label: "constants.camofoxUrl",
+        type: "text",
+        hint: "constants.camofoxUrlHint",
+      },
     ],
   },
   {
@@ -538,6 +558,12 @@ export const SETTINGS_SECTIONS: SectionDef[] = [
         label: "constants.voiceOpenaiKey",
         type: "password",
         hint: "constants.voiceOpenaiHint",
+      },
+      {
+        key: "ELEVENLABS_API_KEY",
+        label: "constants.elevenlabsApiKey",
+        type: "password",
+        hint: "constants.elevenlabsHint",
       },
     ],
   },
