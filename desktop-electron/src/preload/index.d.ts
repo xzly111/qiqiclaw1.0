@@ -71,6 +71,43 @@ interface GatewaySetupStatus extends GatewaySetupSchema {
   };
 }
 
+interface MemoryProviderField {
+  key: string;
+  description: string;
+  secret: boolean;
+  env_var: string;
+  url: string;
+  choices: string[];
+  default: unknown;
+  when: Record<string, unknown> | null;
+}
+
+interface MemoryProviderStatus {
+  name: string;
+  setup_hint: string;
+  available: boolean;
+  fields: MemoryProviderField[];
+  has_post_setup: boolean;
+}
+
+interface MemoryStatus {
+  version: number;
+  home: string;
+  memory: {
+    memory_enabled: boolean;
+    user_profile_enabled: boolean;
+    memory_char_limit: number;
+    user_char_limit: number;
+  };
+  active_provider: string;
+  active_provider_known: boolean;
+  providers: MemoryProviderStatus[];
+  builtin_files: {
+    memory: number;
+    user: number;
+  };
+}
+
 /**
  * Shape of a credential-pool entry as the upstream engine expects
  * (issue #367). Old entries written by the renderer with just
@@ -805,6 +842,11 @@ interface QiQiClawAPI {
   runHermesDump: () => Promise<string>;
 
   // Memory providers
+  memoryStatus: (profile?: string) => Promise<MemoryStatus>;
+  setMemoryProvider: (
+    provider: string,
+    profile?: string,
+  ) => Promise<{ success: boolean; active_provider: string }>;
   discoverMemoryProviders: (profile?: string) => Promise<
     Array<{
       name: string;

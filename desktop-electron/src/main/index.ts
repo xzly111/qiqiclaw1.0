@@ -34,7 +34,6 @@ import {
   runHermesImport,
   runHermesDump,
   listMcpServers,
-  discoverMemoryProviders,
   readLogs,
   InstallProgress,
 } from "./installer";
@@ -68,6 +67,7 @@ import {
   getGatewaySetupSchema,
   getGatewaySetupStatus,
 } from "./gateway-setup";
+import { getMemoryStatus, setMemoryProvider } from "./memory-setup";
 import {
   startSshTunnel,
   stopSshTunnel,
@@ -1654,11 +1654,73 @@ function setupIPC(): void {
   );
 
   // Memory providers
+  ipcMain.handle("memory-status", (_event, profile?: string) => {
+    const conn = getConnectionConfig();
+    if (conn.mode === "ssh" && conn.ssh) {
+      return Promise.all([
+        sshGetConfigValue(conn.ssh, "memory.provider", profile),
+        sshDiscoverMemoryProviders(conn.ssh, profile),
+      ]).then(([active, providers]) => ({
+        version: 1,
+        home: "",
+        memory: {
+          memory_enabled: true,
+          user_profile_enabled: true,
+          memory_char_limit: 2200,
+          user_char_limit: 1375,
+        },
+        active_provider: active || "",
+        active_provider_known: true,
+        providers: providers.map((p) => ({
+          name: p.name,
+          setup_hint: p.installed ? "installed" : "not installed",
+          available: p.installed,
+          fields: p.envVars.map((envVar) => ({
+            key: envVar,
+            description: envVar,
+            secret: true,
+            env_var: envVar,
+            url: "",
+            choices: [],
+            default: null,
+            when: null,
+          })),
+          has_post_setup: false,
+        })),
+        builtin_files: { memory: 0, user: 0 },
+      }));
+    }
+    return getMemoryStatus(profile);
+  });
+  ipcMain.handle(
+    "set-memory-provider",
+    (_event, provider: string, profile?: string) => {
+      const conn = getConnectionConfig();
+      if (conn.mode === "ssh" && conn.ssh) {
+        const value =
+          provider && !["builtin", "built-in", "none", "off"].includes(provider)
+            ? provider
+            : "";
+        return sshSetConfigValue(conn.ssh, "memory.provider", value, profile).then(
+          () => ({ success: true, active_provider: value }),
+        );
+      }
+      return setMemoryProvider(provider, profile);
+    },
+  );
   ipcMain.handle("discover-memory-providers", (_event, profile?: string) => {
     const conn = getConnectionConfig();
     if (conn.mode === "ssh" && conn.ssh)
       return sshDiscoverMemoryProviders(conn.ssh, profile);
-    return discoverMemoryProviders(profile);
+    return getMemoryStatus(profile).then((status) =>
+      status.providers.map((p) => ({
+        name: p.name,
+        description: `memory.providers.${p.name}`,
+        installed: true,
+        active: p.name === status.active_provider,
+        envVars: p.fields.map((f) => f.env_var).filter(Boolean),
+      })),
+    );
   });
 
   // Log viewer

@@ -949,6 +949,10 @@ const qiqiclawAPI = {
   runHermesDump: (): Promise<string> => ipcRenderer.invoke("run-hermes-dump"),
 
   // Memory providers
+  memoryStatus: (profile?: string) =>
+    ipcRenderer.invoke("memory-status", profile),
+  setMemoryProvider: (provider: string, profile?: string) =>
+    ipcRenderer.invoke("set-memory-provider", provider, profile),
   discoverMemoryProviders: (
     profile?: string,
   ): Promise<

@@ -64,6 +64,8 @@ describe("New IPC handlers from v0.8/v0.9 features", () => {
     "read-logs",
     "run-hermes-dump",
     "list-mcp-servers",
+    "memory-status",
+    "set-memory-provider",
     "discover-memory-providers",
     "prepare-local-api",
   ];

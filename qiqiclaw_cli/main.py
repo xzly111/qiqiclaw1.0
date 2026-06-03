@@ -9475,10 +9475,33 @@ Examples:
         ),
     )
     memory_sub = memory_parser.add_subparsers(dest="memory_command")
-    memory_sub.add_parser(
+    _memory_setup_parser = memory_sub.add_parser(
         "setup", help="Interactive provider selection and configuration"
     )
-    memory_sub.add_parser("status", help="Show current memory provider config")
+    _memory_setup_parser.add_argument(
+        "provider",
+        nargs="?",
+        default=None,
+        help="Provider to configure directly (e.g. honcho), skipping the picker",
+    )
+    _memory_status_parser = memory_sub.add_parser(
+        "status", help="Show current memory provider config"
+    )
+    _memory_status_parser.add_argument(
+        "--json",
+        action="store_true",
+        help="Emit structured memory status for desktop/UI clients",
+    )
+    _memory_provider_parser = memory_sub.add_parser(
+        "provider",
+        help="Select external memory provider, or empty/builtin for built-in only",
+    )
+    _memory_provider_parser.add_argument("provider", nargs="?", default="")
+    _memory_provider_parser.add_argument(
+        "--json",
+        action="store_true",
+        help="Emit structured result for desktop/UI clients",
+    )
     memory_sub.add_parser("off", help="Disable external provider (built-in only)")
     _reset_parser = memory_sub.add_parser(
         "reset",

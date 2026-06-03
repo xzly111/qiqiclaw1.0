@@ -8,6 +8,7 @@ the provider's config schema. Writes config to config.yaml + .env.
 from __future__ import annotations
 
 import getpass
+import json
 import os
 import sys
 from pathlib import Path
@@ -177,6 +178,103 @@ def _get_available_providers() -> list:
 
         results.append((name, setup_hint, provider))
     return results
+
+
+def _memory_provider_schema(name: str, setup_hint: str, provider) -> dict:
+    schema = provider.get_config_schema() if hasattr(provider, "get_config_schema") else []
+    fields = []
+    for field in schema:
+        fields.append({
+            "key": field.get("key", ""),
+            "description": field.get("description") or field.get("key", ""),
+            "secret": bool(field.get("secret", False)),
+            "env_var": field.get("env_var", ""),
+            "url": field.get("url", ""),
+            "choices": list(field.get("choices") or []),
+            "default": field.get("default"),
+            "when": field.get("when") or None,
+        })
+    try:
+        available = bool(provider.is_available())
+    except Exception:
+        available = False
+    return {
+        "name": name,
+        "setup_hint": setup_hint,
+        "available": available,
+        "fields": fields,
+        "has_post_setup": hasattr(provider, "post_setup"),
+    }
+
+
+def memory_status_data() -> dict:
+    """Return structured built-in and external memory provider status."""
+    from qiqiclaw_cli.config import load_config
+
+    config = load_config()
+    mem_config = config.get("memory", {})
+    if not isinstance(mem_config, dict):
+        mem_config = {}
+    provider_name = str(mem_config.get("provider") or "")
+    mem_dir = get_qiqiclaw_home() / "memories"
+
+    providers = [
+        _memory_provider_schema(name, setup_hint, provider)
+        for name, setup_hint, provider in _get_available_providers()
+    ]
+    provider_names = {p["name"] for p in providers}
+
+    return {
+        "version": 1,
+        "home": str(get_qiqiclaw_home()),
+        "memory": {
+            "memory_enabled": bool(mem_config.get("memory_enabled", True)),
+            "user_profile_enabled": bool(mem_config.get("user_profile_enabled", True)),
+            "memory_char_limit": int(mem_config.get("memory_char_limit", 2200) or 2200),
+            "user_char_limit": int(mem_config.get("user_char_limit", 1375) or 1375),
+        },
+        "active_provider": provider_name,
+        "active_provider_known": (not provider_name) or provider_name in provider_names,
+        "providers": providers,
+        "builtin_files": {
+            "memory": (mem_dir / "MEMORY.md").stat().st_size
+            if (mem_dir / "MEMORY.md").exists()
+            else 0,
+            "user": (mem_dir / "USER.md").stat().st_size
+            if (mem_dir / "USER.md").exists()
+            else 0,
+        },
+    }
+
+
+def print_memory_status_json() -> None:
+    print(json.dumps(memory_status_data(), indent=2, ensure_ascii=False))
+
+
+def set_memory_provider(provider_name: str) -> dict:
+    """Set the active external memory provider, validating known providers."""
+    from qiqiclaw_cli.config import load_config, save_config
+
+    provider = (provider_name or "").strip()
+    if provider.lower() in {"built-in", "builtin", "none", "off"}:
+        provider = ""
+    if provider:
+        valid = {name for name, _, _ in _get_available_providers()}
+        if provider not in valid:
+            raise ValueError(
+                f"Unknown memory provider '{provider}'. Run `qiqiclaw memory setup` to configure a new one."
+            )
+
+    config = load_config()
+    if not isinstance(config.get("memory"), dict):
+        config["memory"] = {}
+    config["memory"]["provider"] = provider
+    save_config(config)
+    return {"success": True, "active_provider": provider}
+
+
+def print_set_memory_provider_json(provider_name: str) -> None:
+    print(json.dumps(set_memory_provider(provider_name), indent=2, ensure_ascii=False))
 
 
 # ---------------------------------------------------------------------------
@@ -451,8 +549,23 @@ def memory_command(args) -> None:
     """Route memory subcommands."""
     sub = getattr(args, "memory_command", None)
     if sub == "setup":
-        cmd_setup(args)
+        provider = getattr(args, "provider", None)
+        if provider:
+            cmd_setup_provider(provider)
+        else:
+            cmd_setup(args)
     elif sub == "status":
-        cmd_status(args)
+        if getattr(args, "json", False):
+            print_memory_status_json()
+        else:
+            cmd_status(args)
+    elif sub == "provider":
+        provider = getattr(args, "provider", "")
+        if getattr(args, "json", False):
+            print_set_memory_provider_json(provider)
+        else:
+            result = set_memory_provider(provider)
+            print(f"\n  ✓ Memory provider: {result['active_provider'] or 'built-in only'}")
+            print("  已保存到 config.yaml\n")
     else:
         cmd_status(args)

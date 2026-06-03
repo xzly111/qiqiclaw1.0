@@ -34,7 +34,7 @@ export function MemoryProviders({
 
   async function handleActivate(name: string): Promise<void> {
     setActivating(name);
-    await window.qiqiclawAPI.setConfig("memory.provider", name, profile);
+    await window.qiqiclawAPI.setMemoryProvider(name, profile);
     setCurrentProvider(name);
     setProviderList((prev) =>
       prev.map((p) => ({ ...p, active: p.name === name })),
@@ -45,7 +45,7 @@ export function MemoryProviders({
 
   async function handleDeactivate(): Promise<void> {
     setActivating("deactivate");
-    await window.qiqiclawAPI.setConfig("memory.provider", "", profile);
+    await window.qiqiclawAPI.setMemoryProvider("builtin", profile);
     setCurrentProvider(null);
     setProviderList((prev) => prev.map((p) => ({ ...p, active: false })));
     setActivating(null);
@@ -102,7 +102,10 @@ export function MemoryProviders({
                   </button>
                 )}
               </div>
-              <div className="memory-provider-desc">{t(p.description)}</div>
+              <div className="memory-provider-desc">
+                {t(p.description)}
+                {p.setupHint && ` · ${p.setupHint}`}
+              </div>
 
               {p.envVars.length > 0 && (
                 <div className="memory-provider-fields">
