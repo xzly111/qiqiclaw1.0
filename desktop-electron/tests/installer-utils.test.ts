@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { join } from "path";
 import { existsSync, readFileSync, mkdirSync, writeFileSync, rmSync } from "fs";
 import { tmpdir } from "os";
+import { getYamlPath } from "../src/main/yaml-path";
 
 // installer.ts transitively imports modules that pull in `electron` at value
 // scope (askpass.ts, sudoCreds.ts). Loading the real package in a plain
@@ -202,7 +203,7 @@ describe("Memory provider discovery", () => {
     );
   });
 
-  it("reads active provider from config.yaml", () => {
+  it("reads active memory provider without confusing model.provider", () => {
     const configPath = join(TEST_DIR, "config.yaml");
     writeFileSync(
       configPath,
@@ -210,12 +211,14 @@ describe("Memory provider discovery", () => {
   memory_enabled: true
   provider: honcho
   nudge_interval: 10
+model:
+  provider: deepseek
 `,
     );
 
     const content = readFileSync(configPath, "utf-8");
-    const match = content.match(/^\s*provider:\s*["']?(\w+)["']?\s*$/m);
-    expect(match?.[1]).toBe("honcho");
+    expect(getYamlPath(content, "memory.provider")).toBe("honcho");
+    expect(getYamlPath(content, "model.provider")).toBe("deepseek");
   });
 
   it("returns empty string when no provider configured", () => {

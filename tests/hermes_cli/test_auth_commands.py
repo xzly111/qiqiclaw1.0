@@ -266,6 +266,43 @@ def test_auth_add_codex_oauth_persists_pool_entry(tmp_path, monkeypatch):
     assert entry["base_url"] == "https://chatgpt.com/backend-api/codex"
 
 
+def test_auth_add_minimax_oauth_runs_login_flow(tmp_path, monkeypatch):
+    monkeypatch.setenv("QIQICLAW_HOME", str(tmp_path / "qiqiclaw"))
+    _write_auth_store(tmp_path, {"version": 1, "providers": {}})
+    token = _jwt_with_email("minimax@example.com")
+    called = {}
+
+    def _fake_login(*, open_browser=True, timeout_seconds=15.0):
+        called["open_browser"] = open_browser
+        called["timeout_seconds"] = timeout_seconds
+        return {
+            "access_token": token,
+            "inference_base_url": "https://api.minimax.io/anthropic",
+        }
+
+    monkeypatch.setattr("qiqiclaw_cli.auth._minimax_oauth_login", _fake_login)
+
+    from qiqiclaw_cli.auth_commands import auth_add_command
+
+    class _Args:
+        provider = "minimax-oauth"
+        auth_type = "oauth"
+        api_key = None
+        label = None
+        no_browser = True
+        timeout = 7
+
+    auth_add_command(_Args())
+
+    assert called == {"open_browser": False, "timeout_seconds": 7}
+    payload = json.loads((tmp_path / "qiqiclaw" / "auth.json").read_text())
+    entries = payload["credential_pool"]["minimax-oauth"]
+    entry = next(item for item in entries if item["source"] == "manual:minimax_oauth")
+    assert entry["label"] == "minimax@example.com"
+    assert entry["auth_type"] == "oauth"
+    assert entry["base_url"] == "https://api.minimax.io/anthropic"
+
+
 def test_auth_remove_reindexes_priorities(tmp_path, monkeypatch):
     monkeypatch.setenv("QIQICLAW_HOME", str(tmp_path / "qiqiclaw"))
     # Prevent pool auto-seeding from host env vars and file-backed sources

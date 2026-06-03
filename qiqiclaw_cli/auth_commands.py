@@ -36,6 +36,12 @@ from qiqiclaw_constants import OPENROUTER_BASE_URL
 _OAUTH_CAPABLE_PROVIDERS = {"anthropic", "nous", "openai-codex", "qwen-oauth", "google-gemini-cli", "minimax-oauth"}
 
 
+def _format_auth_flow_error(exc: Exception) -> str:
+    if isinstance(exc, auth_mod.AuthError):
+        return auth_mod.format_auth_error(exc)
+    return str(exc) or exc.__class__.__name__
+
+
 def _get_custom_provider_names() -> list:
     """Return list of (display_name, pool_key, provider_key) tuples."""
     try:
@@ -245,17 +251,20 @@ def auth_add_command(args) -> None:
         return
 
     if provider == "nous":
-        creds = auth_mod._nous_device_code_login(
-            portal_base_url=getattr(args, "portal_url", None),
-            inference_base_url=getattr(args, "inference_url", None),
-            client_id=getattr(args, "client_id", None),
-            scope=getattr(args, "scope", None),
-            open_browser=not getattr(args, "no_browser", False),
-            timeout_seconds=getattr(args, "timeout", None) or 15.0,
-            insecure=bool(getattr(args, "insecure", False)),
-            ca_bundle=getattr(args, "ca_bundle", None),
-            min_key_ttl_seconds=max(60, int(getattr(args, "min_key_ttl_seconds", 5 * 60))),
-        )
+        try:
+            creds = auth_mod._nous_device_code_login(
+                portal_base_url=getattr(args, "portal_url", None),
+                inference_base_url=getattr(args, "inference_url", None),
+                client_id=getattr(args, "client_id", None),
+                scope=getattr(args, "scope", None),
+                open_browser=not getattr(args, "no_browser", False),
+                timeout_seconds=getattr(args, "timeout", None) or 15.0,
+                insecure=bool(getattr(args, "insecure", False)),
+                ca_bundle=getattr(args, "ca_bundle", None),
+                min_key_ttl_seconds=max(60, int(getattr(args, "min_key_ttl_seconds", 5 * 60))),
+            )
+        except Exception as exc:
+            raise SystemExit(_format_auth_flow_error(exc)) from None
         # Honor `--label <name>` so nous matches other providers' UX.  The
         # helper embeds this into providers.nous so that label_from_token
         # doesn't overwrite it on every subsequent load_pool("nous").
@@ -271,7 +280,10 @@ def auth_add_command(args) -> None:
         # Clear any existing suppression marker so a re-link after `qiqiclaw auth
         # remove openai-codex` works without the new tokens being skipped.
         auth_mod.unsuppress_credential_source(provider, "device_code")
-        creds = auth_mod._codex_device_code_login()
+        try:
+            creds = auth_mod._codex_device_code_login()
+        except Exception as exc:
+            raise SystemExit(_format_auth_flow_error(exc)) from None
         label = (getattr(args, "label", None) or "").strip() or label_from_token(
             creds["tokens"]["access_token"],
             _oauth_default_label(provider, len(pool.entries()) + 1),
@@ -295,7 +307,10 @@ def auth_add_command(args) -> None:
     if provider == "google-gemini-cli":
         from agent.google_oauth import run_gemini_oauth_login_pure
 
-        creds = run_gemini_oauth_login_pure()
+        try:
+            creds = run_gemini_oauth_login_pure()
+        except Exception as exc:
+            raise SystemExit(_format_auth_flow_error(exc)) from None
         label = (getattr(args, "label", None) or "").strip() or (
             creds.get("email") or _oauth_default_label(provider, len(pool.entries()) + 1)
         )
@@ -314,7 +329,10 @@ def auth_add_command(args) -> None:
         return
 
     if provider == "qwen-oauth":
-        creds = auth_mod.resolve_qwen_runtime_credentials(refresh_if_expiring=False)
+        try:
+            creds = auth_mod.resolve_qwen_runtime_credentials(refresh_if_expiring=False)
+        except Exception as exc:
+            raise SystemExit(_format_auth_flow_error(exc)) from None
         label = (getattr(args, "label", None) or "").strip() or label_from_token(
             creds["api_key"],
             _oauth_default_label(provider, len(pool.entries()) + 1),
@@ -334,8 +352,17 @@ def auth_add_command(args) -> None:
         return
 
     if provider == "minimax-oauth":
-        from qiqiclaw_cli.auth import resolve_minimax_oauth_runtime_credentials
-        creds = resolve_minimax_oauth_runtime_credentials()
+        try:
+            state = auth_mod._minimax_oauth_login(
+                open_browser=not getattr(args, "no_browser", False),
+                timeout_seconds=getattr(args, "timeout", None) or 15.0,
+            )
+            creds = {
+                "api_key": state["access_token"],
+                "base_url": state["inference_base_url"],
+            }
+        except Exception as exc:
+            raise SystemExit(_format_auth_flow_error(exc)) from None
         label = (getattr(args, "label", None) or "").strip() or label_from_token(
             creds["api_key"],
             _oauth_default_label(provider, len(pool.entries()) + 1),

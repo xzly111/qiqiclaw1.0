@@ -69,6 +69,8 @@ DEFAULT_NOUS_PORTAL_URL = "https://portal.nousresearch.com"
 DEFAULT_NOUS_INFERENCE_URL = "https://inference-api.nousresearch.com/v1"
 DEFAULT_NOUS_CLIENT_ID = "qiqiclaw-cli"
 DEFAULT_NOUS_SCOPE = "inference:mint_agent_key"
+NOUS_INFERENCE_AUTH_MODE_AUTO = "auto"
+NOUS_INFERENCE_AUTH_MODE_LEGACY = "legacy"
 DEFAULT_AGENT_KEY_MIN_TTL_SECONDS = 30 * 60  # 30 minutes
 ACCESS_TOKEN_REFRESH_SKEW_SECONDS = 120       # refresh 2 min before expiry
 DEVICE_AUTH_POLL_INTERVAL_CAP_SECONDS = 1     # poll at most every 1s
@@ -82,6 +84,7 @@ MINIMAX_OAUTH_GLOBAL_INFERENCE = "https://api.minimax.io/anthropic"
 MINIMAX_OAUTH_CN_INFERENCE = "https://api.minimaxi.com/anthropic"
 MINIMAX_OAUTH_REFRESH_SKEW_SECONDS = 60
 DEFAULT_QWEN_BASE_URL = "https://portal.qwen.ai/v1"
+DEFAULT_XAI_OAUTH_BASE_URL = "https://api.x.ai/v1"
 DEFAULT_GITHUB_MODELS_BASE_URL = "https://api.githubcopilot.com"
 DEFAULT_COPILOT_ACP_BASE_URL = "acp://copilot"
 DEFAULT_OLLAMA_CLOUD_BASE_URL = "https://ollama.com/v1"
@@ -2999,6 +3002,61 @@ def persist_nous_credentials(
     )
 
 
+def _is_terminal_nous_refresh_error(exc: Exception) -> bool:
+    """Return true when a Nous refresh failure should disable cached creds."""
+    if not isinstance(exc, AuthError):
+        return False
+    if exc.relogin_required:
+        return True
+    return (exc.code or "").strip().lower() in {
+        "invalid_grant",
+        "invalid_token",
+        "reuse_detected",
+    }
+
+
+def _quarantine_nous_oauth_state(
+    state: Dict[str, Any],
+    exc: AuthError,
+    *,
+    reason: str,
+) -> None:
+    """Mark a singleton Nous OAuth state as unusable without deleting it."""
+    state["quarantined"] = True
+    state["quarantine_reason"] = reason
+    state["quarantine_error"] = format_auth_error(exc)
+    state["quarantined_at"] = datetime.now(timezone.utc).isoformat()
+
+
+def _quarantine_nous_pool_entries(
+    auth_store: Dict[str, Any],
+    exc: AuthError,
+    *,
+    reason: str,
+) -> None:
+    """Mark Nous credential-pool rows as quarantined after terminal refresh errors."""
+    pool = auth_store.get("credential_pool")
+    if not isinstance(pool, dict):
+        return
+    entries = pool.get("nous")
+    if not isinstance(entries, list):
+        return
+    now = datetime.now(timezone.utc).isoformat()
+    message = format_auth_error(exc)
+    for entry in entries:
+        if not isinstance(entry, dict):
+            continue
+        entry["quarantined"] = True
+        entry["quarantine_reason"] = reason
+        entry["quarantine_error"] = message
+        entry["quarantined_at"] = now
+
+
+def _write_shared_nous_state(state: Dict[str, Any]) -> None:
+    """Compatibility hook for proxy adapters; auth.json is the shared state."""
+    _ = state
+
+
 def resolve_nous_runtime_credentials(
     *,
     min_key_ttl_seconds: int = DEFAULT_AGENT_KEY_MIN_TTL_SECONDS,
@@ -3006,6 +3064,7 @@ def resolve_nous_runtime_credentials(
     insecure: Optional[bool] = None,
     ca_bundle: Optional[str] = None,
     force_mint: bool = False,
+    inference_auth_mode: str = NOUS_INFERENCE_AUTH_MODE_AUTO,
 ) -> Dict[str, Any]:
     """
     Resolve Nous inference credentials for runtime use.
@@ -3018,6 +3077,12 @@ def resolve_nous_runtime_credentials(
     expires_in, source ("cache" or "portal").
     """
     min_key_ttl_seconds = max(60, int(min_key_ttl_seconds))
+    inference_auth_mode = (inference_auth_mode or NOUS_INFERENCE_AUTH_MODE_AUTO).strip().lower()
+    if inference_auth_mode not in {
+        NOUS_INFERENCE_AUTH_MODE_AUTO,
+        NOUS_INFERENCE_AUTH_MODE_LEGACY,
+    }:
+        inference_auth_mode = NOUS_INFERENCE_AUTH_MODE_AUTO
     sequence_id = uuid.uuid4().hex[:12]
 
     with _auth_store_lock():
@@ -3126,7 +3191,10 @@ def resolve_nous_runtime_credentials(
             used_cached_key = False
             mint_payload: Optional[Dict[str, Any]] = None
 
-            if not force_mint and _agent_key_is_usable(state, min_key_ttl_seconds):
+            if inference_auth_mode == NOUS_INFERENCE_AUTH_MODE_LEGACY:
+                used_cached_key = True
+                _oauth_trace("legacy_access_token_reuse", sequence_id=sequence_id)
+            elif not force_mint and _agent_key_is_usable(state, min_key_ttl_seconds):
                 used_cached_key = True
                 _oauth_trace("agent_key_reuse", sequence_id=sequence_id)
             else:
@@ -3224,27 +3292,39 @@ def resolve_nous_runtime_credentials(
 
         _persist_state("resolve_nous_runtime_credentials_final")
 
-    api_key = state.get("agent_key")
+    if inference_auth_mode == NOUS_INFERENCE_AUTH_MODE_LEGACY:
+        api_key = state.get("access_token")
+        expires_at = state.get("expires_at")
+        key_id = None
+        source = "legacy"
+    else:
+        api_key = state.get("agent_key")
+        expires_at = state.get("agent_key_expires_at")
+        key_id = state.get("agent_key_id")
+        source = "cache" if used_cached_key else "portal"
     if not isinstance(api_key, str) or not api_key:
         raise AuthError("Failed to resolve a Nous inference API key",
                         provider="nous", code="server_error")
 
-    expires_at = state.get("agent_key_expires_at")
     expires_epoch = _parse_iso_timestamp(expires_at)
     expires_in = (
         max(0, int(expires_epoch - time.time()))
         if expires_epoch is not None
-        else _coerce_ttl_seconds(state.get("agent_key_expires_in"))
+        else (
+            _coerce_ttl_seconds(state.get("expires_in"))
+            if inference_auth_mode == NOUS_INFERENCE_AUTH_MODE_LEGACY
+            else _coerce_ttl_seconds(state.get("agent_key_expires_in"))
+        )
     )
 
     return {
         "provider": "nous",
         "base_url": inference_base_url,
         "api_key": api_key,
-        "key_id": state.get("agent_key_id"),
+        "key_id": key_id,
         "expires_at": expires_at,
         "expires_in": expires_in,
-        "source": "cache" if used_cached_key else "portal",
+        "source": source,
     }
 
 

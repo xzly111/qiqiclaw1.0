@@ -21,6 +21,7 @@ import { getActiveProfileNameSync, profileHome, stripAnsi } from "./utils";
 import { setupAskpass, AskpassHandle } from "./askpass";
 import { precacheSudoCredentials } from "./sudoCreds";
 import { HIDDEN_SUBPROCESS_OPTIONS } from "./process-options";
+import { getYamlPath } from "./yaml-path";
 
 const IS_WINDOWS = process.platform === "win32";
 
@@ -1348,8 +1349,7 @@ export function getActiveMemoryProvider(profile?: string): string {
     const configPath = join(profileHome(profile), "config.yaml");
     if (!existsSync(configPath)) return "";
     const content = readFileSync(configPath, "utf-8");
-    const match = content.match(/^\s*provider:\s*["']?(\w+)["']?\s*$/m);
-    return match?.[1] || "";
+    return getYamlPath(content, "memory.provider") || "";
   } catch {
     return "";
   }

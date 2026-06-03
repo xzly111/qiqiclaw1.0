@@ -46,7 +46,6 @@ export const PROVIDERS = {
     // Subscription / OAuth plans
     // openai-codex is listed once above (first-party group) via #102 —
     // not repeated here to avoid a duplicate <option> value.
-    { value: "xai-oauth", label: "xAI Grok (OAuth)" },
     { value: "qwen-oauth", label: "Qwen (OAuth)" },
     { value: "google-gemini-cli", label: "Gemini (CLI OAuth)" },
     { value: "minimax-oauth", label: "MiniMax (OAuth)" },
@@ -75,7 +74,6 @@ export const PROVIDERS = {
     qwen: "Qwen",
     minimax: "MiniMax",
     nous: "constants.nousName",
-    "xai-oauth": "xAI Grok (OAuth)",
     "qwen-oauth": "Qwen (OAuth)",
     "google-gemini-cli": "Gemini (CLI OAuth)",
     "minimax-oauth": "MiniMax (OAuth)",
@@ -215,11 +213,6 @@ export const OAUTH_PROVIDERS: OAuthProviderDef[] = [
     id: "openai-codex",
     name: "ChatGPT (Codex Plan)",
     desc: "providers.oauth.codexDesc",
-  },
-  {
-    id: "xai-oauth",
-    name: "xAI Grok (OAuth)",
-    desc: "providers.oauth.xaiDesc",
   },
   { id: "qwen-oauth", name: "Qwen (OAuth)", desc: "providers.oauth.qwenDesc" },
   {

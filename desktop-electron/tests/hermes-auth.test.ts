@@ -154,6 +154,7 @@ describe("isOAuthLoginProvider", () => {
   it("rejects API-key providers and unknown values", () => {
     expect(isOAuthLoginProvider("openrouter")).toBe(false);
     expect(isOAuthLoginProvider("anthropic")).toBe(false);
+    expect(isOAuthLoginProvider("xai-oauth")).toBe(false);
     expect(isOAuthLoginProvider("kimi-coding")).toBe(false);
     expect(isOAuthLoginProvider("")).toBe(false);
   });
@@ -200,14 +201,14 @@ describe("runQiqiclawAuthLogin", () => {
   });
 
   it("passes the profile flag when a named profile is given", async () => {
-    const promise = runQiqiclawAuthLogin("xai-oauth", () => {}, "work");
+    const promise = runQiqiclawAuthLogin("qwen-oauth", () => {}, "work");
     const args = spawnSpy.mock.calls[0][1] as string[];
     expect(args).toEqual([
       "-p",
       "work",
       "auth",
       "add",
-      "xai-oauth",
+      "qwen-oauth",
       "--type",
       "oauth",
     ]);
@@ -223,6 +224,18 @@ describe("runQiqiclawAuthLogin", () => {
     expect(result.error).toMatch(/code 1/);
   });
 
+  it("includes CLI output when a sign-in process fails", async () => {
+    const promise = runQiqiclawAuthLogin("qwen-oauth", () => {});
+    lastProc().stderr.emit(
+      "data",
+      Buffer.from("Qwen CLI credentials not found.\n"),
+    );
+    lastProc().emit("close", 1, null);
+    const result = await promise;
+    expect(result.success).toBe(false);
+    expect(result.error).toContain("Qwen CLI credentials not found");
+  });
+
   it("reports cancellation when the process is killed by signal", async () => {
     const promise = runQiqiclawAuthLogin("minimax-oauth", () => {});
     lastProc().emit("close", null, "SIGTERM");
@@ -233,7 +246,7 @@ describe("runQiqiclawAuthLogin", () => {
 
   it("rejects a second concurrent login while one is in flight", async () => {
     const first = runQiqiclawAuthLogin("openai-codex", () => {});
-    const second = await runQiqiclawAuthLogin("xai-oauth", () => {});
+    const second = await runQiqiclawAuthLogin("minimax-oauth", () => {});
     expect(second.success).toBe(false);
     expect(second.error).toMatch(/already in progress/i);
     // Only the first login spawned a process.

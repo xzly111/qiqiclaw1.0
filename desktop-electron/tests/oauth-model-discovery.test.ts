@@ -102,12 +102,12 @@ describe("OAuth provider model discovery", () => {
   it("falls back when stdout is not a JSON array", async () => {
     behavior.stdout = "Traceback (most recent call last):\n  ImportError";
     const result = await discoverProviderModels(
-      "xai-oauth",
+      "minimax-oauth",
       undefined,
       undefined,
       undefined,
     );
-    expect(result.models).toContain("grok-4.3");
+    expect(result.models).toContain("MiniMax-M2.7");
   });
 
   it("falls back when the live list comes back empty", async () => {

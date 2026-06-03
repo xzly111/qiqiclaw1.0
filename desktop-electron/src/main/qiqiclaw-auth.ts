@@ -21,7 +21,6 @@ import { stripAnsi } from "./utils";
  */
 export const OAUTH_LOGIN_PROVIDERS = [
   "openai-codex",
-  "xai-oauth",
   "qwen-oauth",
   "google-gemini-cli",
   "minimax-oauth",
@@ -124,6 +123,7 @@ export function runQiqiclawAuthLogin(
 
     activeProc = proc;
     let settled = false;
+    let output = "";
     const finish = (result: OAuthLoginResult): void => {
       if (settled) return;
       settled = true;
@@ -131,8 +131,14 @@ export function runQiqiclawAuthLogin(
       resolve(result);
     };
 
-    proc.stdout?.on("data", (data: Buffer) => emit(stripAnsi(data.toString())));
-    proc.stderr?.on("data", (data: Buffer) => emit(stripAnsi(data.toString())));
+    const emitChunk = (data: Buffer): void => {
+      const chunk = stripAnsi(data.toString());
+      output += chunk;
+      emit(chunk);
+    };
+
+    proc.stdout?.on("data", emitChunk);
+    proc.stderr?.on("data", emitChunk);
 
     proc.on("error", (err) => {
       finish({
@@ -147,7 +153,11 @@ export function runQiqiclawAuthLogin(
       } else if (signal) {
         finish({ success: false, error: "Sign-in cancelled." });
       } else {
-        finish({ success: false, error: `Sign-in exited with code ${code}.` });
+        const details = output.trim();
+        finish({
+          success: false,
+          error: details || `Sign-in exited with code ${code}.`,
+        });
       }
     });
   });

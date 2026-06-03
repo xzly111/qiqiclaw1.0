@@ -1790,6 +1790,7 @@ function setupUpdater(): void {
   autoUpdater.logger = updaterLogger;
   autoUpdater.autoDownload = false;
   autoUpdater.autoInstallOnAppQuit = true;
+  let userInitiatedDownload = false;
 
   autoUpdater.on("update-available", (info) => {
     mainWindow?.webContents.send("update-available", {
@@ -1809,7 +1810,9 @@ function setupUpdater(): void {
   });
 
   autoUpdater.on("error", (err) => {
-    mainWindow?.webContents.send("update-error", err.message);
+    if (userInitiatedDownload) {
+      mainWindow?.webContents.send("update-error", err.message);
+    }
   });
 
   ipcMain.handle("check-for-updates", async () => {
@@ -1822,6 +1825,7 @@ function setupUpdater(): void {
   });
 
   ipcMain.handle("download-update", async () => {
+    userInitiatedDownload = true;
     try {
       await autoUpdater.downloadUpdate();
       return true;
@@ -1829,6 +1833,8 @@ function setupUpdater(): void {
       const message = err instanceof Error ? err.message : String(err);
       mainWindow?.webContents.send("update-error", message);
       return false;
+    } finally {
+      userInitiatedDownload = false;
     }
   });
 

@@ -51,7 +51,6 @@ const NON_DISCOVERABLE_PROVIDERS = new Set<string>([
  *  sign-in surface (issue #367). */
 const OAUTH_DISCOVERY_PROVIDERS = new Set<string>([
   "openai-codex",
-  "xai-oauth",
   "qwen-oauth",
   "google-gemini-cli",
   "minimax-oauth",
@@ -73,12 +72,6 @@ const OAUTH_PROVIDER_CURATED: Record<string, string[]> = {
     "gpt-5.2-codex",
     "gpt-5.1-codex-max",
     "gpt-5.1-codex-mini",
-  ],
-  "xai-oauth": [
-    "grok-4.3",
-    "grok-4.20-0309-reasoning",
-    "grok-4.20-0309-non-reasoning",
-    "grok-4.20-multi-agent-0309",
   ],
   "google-gemini-cli": [
     "gemini-3.1-pro-preview",
