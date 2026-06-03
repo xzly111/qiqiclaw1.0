@@ -1168,7 +1168,7 @@ export function startGateway(profile?: string): boolean {
     return false;
   }
   ensureInitialized();
-  if (isGatewayRunning()) return false;
+  if (gatewayProcess && !gatewayProcess.killed) return false;
 
   // Pre-flight: verify the Python interpreter exists before attempting to
   // spawn. Without this check, spawn() fails with ENOENT and the error is

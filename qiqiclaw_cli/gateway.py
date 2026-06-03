@@ -6,11 +6,13 @@ Handles: qiqiclaw gateway [run|start|stop|restart|status|install|uninstall|setup
 
 import asyncio
 import os
+import shlex
 import shutil
 import signal
 import subprocess
 import sys
 import textwrap
+import time
 from dataclasses import dataclass
 from pathlib import Path
 from qiqiclaw_constants import get_project_root, ensure_project_root_on_syspath
@@ -246,6 +248,48 @@ def _append_unique_pid(pids: list[int], pid: int | None, exclude_pids: set[int])
     pids.append(pid)
 
 
+def _command_looks_like_gateway_run(command: str) -> bool:
+    """Return true only for a real gateway runtime process.
+
+    Process-table scans are intentionally conservative.  Broad substring
+    matches like ``"qiqiclaw gateway"`` also match the shell command currently
+    running ``qiqiclaw gateway status`` or ``gateway stop``; that made status
+    report a non-existent gateway and caused desktop clients to wait on an API
+    port that was not listening.  Only the actual python/qiqiclaw process whose
+    argv reaches ``gateway run`` is considered a gateway here.
+    """
+    try:
+        tokens = shlex.split(command)
+    except ValueError:
+        tokens = command.split()
+    if not tokens:
+        return False
+
+    exe = Path(tokens[0]).name.lower()
+    if not (
+        exe.startswith("python")
+        or exe in {"qiqiclaw", "qiqiclaw.exe", "qiqiclaw-gateway"}
+    ):
+        return False
+
+    if "gateway/run.py" in command:
+        return True
+    if exe == "qiqiclaw-gateway":
+        return True
+
+    for idx, token in enumerate(tokens):
+        if token != "gateway":
+            continue
+        tail = tokens[idx + 1 :]
+        for part in tail:
+            if part in {"run", "start"}:
+                return True
+            if part in {"status", "stop", "restart", "install", "uninstall", "setup", "migrate-legacy"}:
+                return False
+        return False
+    return False
+
+
 def _scan_gateway_pids(exclude_pids: set[int], all_profiles: bool = False) -> list[int]:
     """Best-effort process-table scan for gateway PIDs.
 
@@ -254,16 +298,6 @@ def _scan_gateway_pids(exclude_pids: set[int], all_profiles: bool = False) -> li
     discover gateways outside the current profile.
     """
     pids: list[int] = []
-    patterns = [
-        "qiqiclaw_cli.main gateway",
-        "qiqiclaw_cli.main --profile",
-        "qiqiclaw_cli.main -p",
-        "qiqiclaw_cli/main.py gateway",
-        "qiqiclaw_cli/main.py --profile",
-        "qiqiclaw_cli/main.py -p",
-        "qiqiclaw gateway",
-        "gateway/run.py",
-    ]
     current_home = str(get_qiqiclaw_home().resolve())
     current_profile_arg = _profile_arg(current_home)
     current_profile_name = current_profile_arg.split()[-1] if current_profile_arg else ""
@@ -301,7 +335,7 @@ def _scan_gateway_pids(exclude_pids: set[int], all_profiles: bool = False) -> li
                     current_cmd = line[len("CommandLine="):]
                 elif line.startswith("ProcessId="):
                     pid_str = line[len("ProcessId="):]
-                    if any(p in current_cmd for p in patterns) and (
+                    if _command_looks_like_gateway_run(current_cmd) and (
                         all_profiles or _matches_current_profile(current_cmd)
                     ):
                         try:
@@ -342,7 +376,7 @@ def _scan_gateway_pids(exclude_pids: set[int], all_profiles: bool = False) -> li
 
                 if pid is None:
                     continue
-                if any(pattern in command for pattern in patterns) and (
+                if _command_looks_like_gateway_run(command) and (
                     all_profiles or _matches_current_profile(command)
                 ):
                     _append_unique_pid(pids, pid, exclude_pids)
@@ -456,6 +490,57 @@ def launch_detached_profile_gateway_restart(profile: str, old_pid: int) -> bool:
     except OSError:
         return False
     return True
+
+
+def _start_detached_gateway_run() -> int | None:
+    """Start ``gateway run`` detached when no service manager unit exists."""
+    home = get_qiqiclaw_home()
+    log_dir = home / "logs"
+    log_dir.mkdir(parents=True, exist_ok=True)
+    log_file = log_dir / "gateway.log"
+    args = [sys.executable, "-m", "qiqiclaw_cli.main", "gateway", "--accept-hooks", "run"]
+    env = os.environ.copy()
+    env.setdefault("API_SERVER_ENABLED", "true")
+    env.setdefault("API_SERVER_HOST", "127.0.0.1")
+    env.setdefault("API_SERVER_PORT", "8642")
+    try:
+        stream = open(log_file, "ab")
+    except OSError:
+        stream = subprocess.DEVNULL
+    try:
+        proc = subprocess.Popen(
+            args,
+            cwd=str(PROJECT_ROOT),
+            env=env,
+            stdin=subprocess.DEVNULL,
+            stdout=stream,
+            stderr=stream,
+            start_new_session=True,
+        )
+    except OSError:
+        try:
+            if stream is not subprocess.DEVNULL:
+                stream.close()
+        except Exception:
+            pass
+        return None
+    return proc.pid
+
+
+def _wait_for_manual_gateway_start(pid: int, timeout: float = 15.0) -> bool:
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if pid > 0:
+            try:
+                os.kill(pid, 0)
+            except ProcessLookupError:
+                return False
+            except PermissionError:
+                pass
+        if find_gateway_pids():
+            return True
+        time.sleep(0.25)
+    return bool(find_gateway_pids())
 
 
 def _probe_systemd_service_running(system: bool = False) -> tuple[bool, bool]:
@@ -4236,9 +4321,34 @@ def _gateway_command_inner(args):
             print("Run manually: qiqiclaw gateway")
             sys.exit(1)
         if supports_systemd_services():
-            systemd_start(system=system)
+            selected_system = _select_systemd_scope(system)
+            if get_systemd_unit_path(system=selected_system).exists():
+                systemd_start(system=system)
+            else:
+                pid = _start_detached_gateway_run()
+                if not pid:
+                    print_error("Failed to start gateway in background.")
+                    sys.exit(1)
+                if _wait_for_manual_gateway_start(pid):
+                    from qiqiclaw_constants import display_qiqiclaw_home as _dhh
+                    print_success(f"Gateway started in background (PID: {pid})")
+                    print_info(f"Logs: {_dhh()}/logs/gateway.log")
+                else:
+                    print_error("Gateway process exited before it became ready.")
+                    print_info(f"Logs: {get_qiqiclaw_home()}/logs/gateway.log")
+                    sys.exit(1)
         elif is_macos():
-            launchd_start()
+            if get_launchd_plist_path().exists():
+                launchd_start()
+            else:
+                pid = _start_detached_gateway_run()
+                if not pid or not _wait_for_manual_gateway_start(pid):
+                    print_error("Gateway process exited before it became ready.")
+                    print_info(f"Logs: {get_qiqiclaw_home()}/logs/gateway.log")
+                    sys.exit(1)
+                from qiqiclaw_constants import display_qiqiclaw_home as _dhh
+                print_success(f"Gateway started in background (PID: {pid})")
+                print_info(f"Logs: {_dhh()}/logs/gateway.log")
         elif is_wsl():
             print("WSL detected but systemd is not available.")
             print("Run the gateway in foreground mode instead:")

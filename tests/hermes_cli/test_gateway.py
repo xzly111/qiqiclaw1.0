@@ -146,6 +146,11 @@ def test_gateway_start_in_container_with_operational_systemd_uses_systemd(monkey
     monkeypatch.setattr(gateway, "supports_systemd_services", lambda: True)
     monkeypatch.setattr(gateway, "is_wsl", lambda: False)
     monkeypatch.setattr(gateway, "is_macos", lambda: False)
+    monkeypatch.setattr(
+        gateway,
+        "get_systemd_unit_path",
+        lambda system=False: SimpleNamespace(exists=lambda: True),
+    )
 
     calls = []
     monkeypatch.setattr(gateway, "systemd_start", lambda system=False: calls.append(system))
@@ -154,6 +159,27 @@ def test_gateway_start_in_container_with_operational_systemd_uses_systemd(monkey
     gateway.gateway_command(args)
 
     assert calls == [False]
+
+
+def test_gateway_start_without_systemd_unit_uses_detached_fallback(monkeypatch):
+    monkeypatch.setattr(gateway, "supports_systemd_services", lambda: True)
+    monkeypatch.setattr(gateway, "is_wsl", lambda: False)
+    monkeypatch.setattr(gateway, "is_macos", lambda: False)
+    monkeypatch.setattr(
+        gateway,
+        "get_systemd_unit_path",
+        lambda system=False: SimpleNamespace(exists=lambda: False),
+    )
+    monkeypatch.setattr(gateway, "_start_detached_gateway_run", lambda: 4321)
+    monkeypatch.setattr(gateway, "_wait_for_manual_gateway_start", lambda pid: pid == 4321)
+
+    calls = []
+    monkeypatch.setattr(gateway, "systemd_start", lambda system=False: calls.append(system))
+
+    args = SimpleNamespace(gateway_command="start", system=False, all=False)
+    gateway.gateway_command(args)
+
+    assert calls == []
 
 
 def test_systemd_status_warns_when_linger_disabled(monkeypatch, tmp_path, capsys):
@@ -315,6 +341,53 @@ def test_find_gateway_pids_falls_back_to_pid_file_when_process_scan_fails(monkey
     monkeypatch.setattr(gateway.subprocess, "run", fake_run)
 
     assert gateway.find_gateway_pids() == [321]
+
+
+def test_find_gateway_pids_ignores_gateway_status_command(monkeypatch):
+    monkeypatch.setattr(gateway, "_get_service_pids", lambda: set())
+    monkeypatch.setattr(gateway, "is_windows", lambda: False)
+    monkeypatch.setattr("gateway.status.get_running_pid", lambda: None)
+
+    def fake_run(cmd, **kwargs):
+        if cmd[:4] == ["ps", "-A", "eww", "-o"]:
+            return SimpleNamespace(
+                returncode=0,
+                stdout=(
+                    "111 /bin/bash -lc ./venv/bin/python -m qiqiclaw_cli.main gateway status\n"
+                    "222 /home/szd/.qiqiclaw/qiqiclaw/venv/bin/python -m qiqiclaw_cli.main gateway status\n"
+                    "333 timeout 20 env API_SERVER_ENABLED=true ./venv/bin/python -m qiqiclaw_cli.main gateway run\n"
+                ),
+                stderr="",
+            )
+        raise AssertionError(f"Unexpected command: {cmd}")
+
+    monkeypatch.setattr(gateway.subprocess, "run", fake_run)
+    monkeypatch.setattr("os.getpid", lambda: 999)
+
+    assert gateway.find_gateway_pids() == []
+
+
+def test_find_gateway_pids_detects_real_gateway_run(monkeypatch):
+    monkeypatch.setattr(gateway, "_get_service_pids", lambda: set())
+    monkeypatch.setattr(gateway, "is_windows", lambda: False)
+    monkeypatch.setattr("gateway.status.get_running_pid", lambda: None)
+
+    def fake_run(cmd, **kwargs):
+        if cmd[:4] == ["ps", "-A", "eww", "-o"]:
+            return SimpleNamespace(
+                returncode=0,
+                stdout=(
+                    "444 /home/szd/.qiqiclaw/qiqiclaw/venv/bin/python -m qiqiclaw_cli.main gateway run\n"
+                    "555 /home/szd/.qiqiclaw/qiqiclaw/venv/bin/python gateway/run.py\n"
+                ),
+                stderr="",
+            )
+        raise AssertionError(f"Unexpected command: {cmd}")
+
+    monkeypatch.setattr(gateway.subprocess, "run", fake_run)
+    monkeypatch.setattr("os.getpid", lambda: 999)
+
+    assert gateway.find_gateway_pids() == [444, 555]
 
 
 # ---------------------------------------------------------------------------
