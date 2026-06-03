@@ -22,7 +22,9 @@ from __future__ import annotations
 import contextlib
 import json
 import os
+import re
 import secrets
+import shutil
 import sqlite3
 import sys
 import time
@@ -61,16 +63,305 @@ _CTX_MAX_COMMENT_BYTES  = 2 * 1024   # 2 KB per comment
 # Paths
 # ---------------------------------------------------------------------------
 
-def kanban_db_path() -> Path:
-    """Return the path to ``kanban.db`` inside the active QIQICLAW_HOME."""
+DEFAULT_BOARD = "default"
+_BOARD_SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9\-_]{0,63}$")
+
+
+def _normalize_board_slug(slug: Optional[str]) -> Optional[str]:
+    """Lowercase and validate a board slug; return None for empty input."""
+    if slug is None:
+        return None
+    s = str(slug).strip().lower()
+    if not s:
+        return None
+    if not _BOARD_SLUG_RE.match(s):
+        raise ValueError(
+            f"invalid board slug {slug!r}: must be 1-64 chars, lowercase "
+            "alphanumerics, hyphens, or underscores"
+        )
+    return s
+
+
+def kanban_home() -> Path:
+    """Return the QiQiClaw home directory that anchors kanban state."""
+    override = os.environ.get("QIQICLAW_KANBAN_HOME", "").strip()
+    if override:
+        return Path(override).expanduser()
     from qiqiclaw_constants import get_qiqiclaw_home
-    return get_qiqiclaw_home() / "kanban.db"
+    return get_qiqiclaw_home()
 
 
-def workspaces_root() -> Path:
+def boards_root() -> Path:
+    return kanban_home() / "kanban" / "boards"
+
+
+def current_board_path() -> Path:
+    return kanban_home() / "kanban" / "current"
+
+
+def board_dir(board: Optional[str] = None) -> Path:
+    slug = _normalize_board_slug(board) or DEFAULT_BOARD
+    return boards_root() / slug
+
+
+def board_exists(board: Optional[str] = None) -> bool:
+    slug = _normalize_board_slug(board) or DEFAULT_BOARD
+    if slug == DEFAULT_BOARD:
+        return True
+    d = board_dir(slug)
+    return (d / "board.json").exists() or (d / "kanban.db").exists()
+
+
+def get_current_board() -> str:
+    env = os.environ.get("QIQICLAW_KANBAN_BOARD", "").strip()
+    if env:
+        try:
+            normed = _normalize_board_slug(env)
+            if normed and board_exists(normed):
+                return normed
+        except ValueError:
+            pass
+    try:
+        path = current_board_path()
+        if path.exists():
+            normed = _normalize_board_slug(path.read_text(encoding="utf-8"))
+            if normed and board_exists(normed):
+                return normed
+    except (OSError, ValueError):
+        pass
+    return DEFAULT_BOARD
+
+
+def set_current_board(slug: str) -> Path:
+    normed = _normalize_board_slug(slug)
+    if not normed:
+        raise ValueError("board slug is required")
+    path = current_board_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(normed + "\n", encoding="utf-8")
+    return path
+
+
+def clear_current_board() -> None:
+    try:
+        current_board_path().unlink()
+    except FileNotFoundError:
+        pass
+
+
+def kanban_db_path(board: Optional[str] = None) -> Path:
+    """Return the path to the active board's ``kanban.db``."""
+    override = os.environ.get("QIQICLAW_KANBAN_DB", "").strip()
+    if override:
+        return Path(override).expanduser()
+    slug = _normalize_board_slug(board)
+    if slug is None:
+        slug = get_current_board()
+    if slug == DEFAULT_BOARD:
+        return kanban_home() / "kanban.db"
+    return board_dir(slug) / "kanban.db"
+
+
+def workspaces_root(board: Optional[str] = None) -> Path:
     """Return the directory under which ``scratch`` workspaces are created."""
-    from qiqiclaw_constants import get_qiqiclaw_home
-    return get_qiqiclaw_home() / "kanban" / "workspaces"
+    override = os.environ.get("QIQICLAW_KANBAN_WORKSPACES_ROOT", "").strip()
+    if override:
+        return Path(override).expanduser()
+    slug = _normalize_board_slug(board)
+    if slug is None:
+        slug = get_current_board()
+    if slug == DEFAULT_BOARD:
+        return kanban_home() / "kanban" / "workspaces"
+    return board_dir(slug) / "workspaces"
+
+
+def worker_logs_dir(board: Optional[str] = None) -> Path:
+    slug = _normalize_board_slug(board)
+    if slug is None:
+        slug = get_current_board()
+    if slug == DEFAULT_BOARD:
+        return kanban_home() / "kanban" / "logs"
+    return board_dir(slug) / "logs"
+
+
+def board_metadata_path(board: Optional[str] = None) -> Path:
+    return board_dir(board) / "board.json"
+
+
+def _default_board_display_name(slug: str) -> str:
+    return " ".join(part.capitalize() for part in slug.replace("_", "-").split("-") if part) or slug
+
+
+def read_board_metadata(board: Optional[str] = None) -> dict:
+    slug = _normalize_board_slug(board) or DEFAULT_BOARD
+    meta = {
+        "slug": slug,
+        "name": "QiQiClaw" if slug == DEFAULT_BOARD else _default_board_display_name(slug),
+        "description": "",
+        "icon": "",
+        "color": "",
+        "default_workdir": None,
+        "created_at": None,
+        "archived": False,
+    }
+    try:
+        path = board_metadata_path(slug)
+        if path.exists():
+            raw = json.loads(path.read_text(encoding="utf-8"))
+            if isinstance(raw, dict):
+                raw["slug"] = slug
+                meta.update(raw)
+    except (OSError, json.JSONDecodeError):
+        pass
+    meta["db_path"] = str(kanban_db_path(slug))
+    return meta
+
+
+def write_board_metadata(
+    board: Optional[str],
+    *,
+    name: Optional[str] = None,
+    description: Optional[str] = None,
+    icon: Optional[str] = None,
+    color: Optional[str] = None,
+    archived: Optional[bool] = None,
+    default_workdir: Optional[str] = None,
+) -> dict:
+    slug = _normalize_board_slug(board) or DEFAULT_BOARD
+    meta = read_board_metadata(slug)
+    meta.pop("db_path", None)
+    if name is not None:
+        meta["name"] = str(name).strip() or _default_board_display_name(slug)
+    if description is not None:
+        meta["description"] = str(description)
+    if icon is not None:
+        meta["icon"] = str(icon)
+    if color is not None:
+        meta["color"] = str(color)
+    if archived is not None:
+        meta["archived"] = bool(archived)
+    if default_workdir is not None:
+        meta["default_workdir"] = str(default_workdir) if default_workdir else None
+    if not meta.get("created_at"):
+        meta["created_at"] = int(time.time())
+    path = board_metadata_path(slug)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(meta, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    meta["db_path"] = str(kanban_db_path(slug))
+    return meta
+
+
+def create_board(
+    slug: str,
+    *,
+    name: Optional[str] = None,
+    description: Optional[str] = None,
+    icon: Optional[str] = None,
+    color: Optional[str] = None,
+    default_workdir: Optional[str] = None,
+) -> dict:
+    normed = _normalize_board_slug(slug)
+    if not normed:
+        raise ValueError("board slug is required")
+    meta = write_board_metadata(
+        normed,
+        name=name,
+        description=description,
+        icon=icon,
+        color=color,
+        archived=False,
+        default_workdir=default_workdir,
+    )
+    init_db(board=normed)
+    return meta
+
+
+def list_boards(include_archived: bool = False) -> list[dict]:
+    boards: list[dict] = [read_board_metadata(DEFAULT_BOARD)]
+    root = boards_root()
+    if root.exists():
+        for child in sorted(root.iterdir(), key=lambda p: p.name):
+            if not child.is_dir() or child.name in {DEFAULT_BOARD, "_archived"}:
+                continue
+            try:
+                slug = _normalize_board_slug(child.name)
+            except ValueError:
+                continue
+            if not slug or not board_exists(slug):
+                continue
+            meta = read_board_metadata(slug)
+            if meta.get("archived") and not include_archived:
+                continue
+            boards.append(meta)
+        if include_archived:
+            archived_root = root / "_archived"
+            if archived_root.exists():
+                for child in sorted(archived_root.iterdir(), key=lambda p: p.name):
+                    if not child.is_dir():
+                        continue
+                    slug: Optional[str] = None
+                    raw_meta: dict[str, Any] = {}
+                    meta_path = child / "board.json"
+                    try:
+                        if meta_path.exists():
+                            raw = json.loads(meta_path.read_text(encoding="utf-8"))
+                            if isinstance(raw, dict):
+                                raw_meta = raw
+                                slug = _normalize_board_slug(raw.get("slug"))
+                    except (OSError, json.JSONDecodeError, ValueError):
+                        raw_meta = {}
+                    if not slug:
+                        slug_part = child.name.rsplit("-", 1)[0]
+                        try:
+                            slug = _normalize_board_slug(slug_part)
+                        except ValueError:
+                            continue
+                    if not slug:
+                        continue
+                    meta: dict[str, Any] = {
+                        "slug": slug,
+                        "name": _default_board_display_name(slug),
+                        "description": "",
+                        "icon": "",
+                        "color": "",
+                        "default_workdir": None,
+                        "created_at": None,
+                        "archived": True,
+                        "db_path": str(child / "kanban.db"),
+                    }
+                    if raw_meta:
+                        raw_meta["slug"] = slug
+                        raw_meta["archived"] = True
+                        raw_meta["db_path"] = str(child / "kanban.db")
+                        meta.update(raw_meta)
+                    boards.append(meta)
+    return boards
+
+
+def remove_board(slug: str, *, archive: bool = True) -> dict:
+    normed = _normalize_board_slug(slug)
+    if not normed:
+        raise ValueError("board slug is required")
+    if normed == DEFAULT_BOARD:
+        raise ValueError("the default board cannot be removed")
+    if not board_exists(normed):
+        raise ValueError(f"board {normed!r} does not exist")
+    src = board_dir(normed)
+    if archive:
+        meta = write_board_metadata(normed, archived=True)
+        archived_root = boards_root() / "_archived"
+        archived_root.mkdir(parents=True, exist_ok=True)
+        dest = archived_root / f"{normed}-{int(time.time())}"
+        if src.exists():
+            shutil.move(str(src), str(dest))
+        if get_current_board() == normed:
+            clear_current_board()
+        return {"slug": normed, "action": "archived", "new_path": str(dest), "metadata": meta}
+    if src.exists():
+        shutil.rmtree(src)
+    if get_current_board() == normed:
+        clear_current_board()
+    return {"slug": normed, "action": "deleted"}
 
 
 # ---------------------------------------------------------------------------
@@ -368,7 +659,7 @@ CREATE INDEX IF NOT EXISTS idx_notify_task           ON kanban_notify_subs(task_
 _INITIALIZED_PATHS: set[str] = set()
 
 
-def connect(db_path: Optional[Path] = None) -> sqlite3.Connection:
+def connect(db_path: Optional[Path] = None, *, board: Optional[str] = None) -> sqlite3.Connection:
     """Open (and initialize if needed) the kanban DB.
 
     WAL mode is enabled on every connection; it's a no-op after the first
@@ -379,7 +670,7 @@ def connect(db_path: Optional[Path] = None) -> sqlite3.Connection:
     directly don't have to remember a separate init step. Subsequent
     connections skip the schema check via a module-level path cache.
     """
-    path = db_path or kanban_db_path()
+    path = db_path or kanban_db_path(board=board)
     path.parent.mkdir(parents=True, exist_ok=True)
     resolved = str(path.resolve())
     needs_init = resolved not in _INITIALIZED_PATHS
@@ -398,7 +689,7 @@ def connect(db_path: Optional[Path] = None) -> sqlite3.Connection:
     return conn
 
 
-def init_db(db_path: Optional[Path] = None) -> Path:
+def init_db(db_path: Optional[Path] = None, *, board: Optional[str] = None) -> Path:
     """Create the schema if it doesn't exist; return the path used.
 
     Kept as a public entry point so CLI ``qiqiclaw kanban init`` and the
@@ -409,7 +700,7 @@ def init_db(db_path: Optional[Path] = None) -> Path:
     external tools that upgrade an old DB file — can call this to
     force re-migration.
     """
-    path = db_path or kanban_db_path()
+    path = db_path or kanban_db_path(board=board)
     path.parent.mkdir(parents=True, exist_ok=True)
     resolved = str(path.resolve())
     # Clear the cache entry so the underlying connect() re-runs the
@@ -606,6 +897,7 @@ def create_task(
     idempotency_key: Optional[str] = None,
     max_runtime_seconds: Optional[int] = None,
     skills: Optional[Iterable[str]] = None,
+    board: Optional[str] = None,
 ) -> str:
     """Create a new task and optionally link it under parent tasks.
 
@@ -682,6 +974,12 @@ def create_task(
             return row["id"]
 
     now = int(time.time())
+
+    if workspace_path is None and workspace_kind in {"dir", "worktree"}:
+        board_meta = read_board_metadata(board or get_current_board())
+        board_default = board_meta.get("default_workdir")
+        if board_default:
+            workspace_path = str(board_default)
 
     # Retry once on the extremely unlikely id collision.
     for attempt in range(2):
@@ -1513,10 +1811,10 @@ def archive_task(conn: sqlite3.Connection, task_id: str) -> bool:
 # Workspace resolution
 # ---------------------------------------------------------------------------
 
-def resolve_workspace(task: Task) -> Path:
+def resolve_workspace(task: Task, *, board: Optional[str] = None) -> Path:
     """Resolve (and create if needed) the workspace for a task.
 
-    - ``scratch``: a fresh dir under ``$QIQICLAW_HOME/kanban/workspaces/<id>/``.
+    - ``scratch``: a fresh dir under the active board's workspaces root.
     - ``dir:<path>``: the path stored in ``workspace_path``.  Created
       if missing.  MUST be absolute — relative paths are rejected to
       prevent confused-deputy traversal where ``../../../tmp/attacker``
@@ -1543,7 +1841,7 @@ def resolve_workspace(task: Task) -> Path:
                     f"{task.workspace_path!r}; workspace paths must be absolute"
                 )
         else:
-            p = workspaces_root() / task.id
+            p = workspaces_root(board=board) / task.id
         p.mkdir(parents=True, exist_ok=True)
         return p
     if kind == "dir":
@@ -1975,6 +2273,7 @@ def dispatch_once(
 
     ``spawn_fn`` defaults to ``_default_spawn``. Tests pass a stub.
     """
+    board = get_current_board()
     result = DispatchResult()
     result.reclaimed = release_stale_claims(conn)
     result.crashed = detect_crashed_workers(conn)
@@ -2000,7 +2299,7 @@ def dispatch_once(
         if claimed is None:
             continue
         try:
-            workspace = resolve_workspace(claimed)
+            workspace = resolve_workspace(claimed, board=board)
         except Exception as exc:
             auto = _record_spawn_failure(
                 conn, claimed.id, f"workspace: {exc}",
@@ -2065,9 +2364,13 @@ def _default_spawn(task: Task, workspace: str) -> Optional[int]:
         raise ValueError(f"task {task.id} has no assignee")
 
     prompt = f"work kanban task {task.id}"
+    board = get_current_board()
     env = dict(os.environ)
     if task.tenant:
         env["QIQICLAW_TENANT"] = task.tenant
+    env["QIQICLAW_KANBAN_BOARD"] = board
+    env["QIQICLAW_KANBAN_DB"] = str(kanban_db_path(board=board))
+    env["QIQICLAW_KANBAN_WORKSPACES_ROOT"] = str(workspaces_root(board=board))
     env["QIQICLAW_KANBAN_TASK"] = task.id
     env["QIQICLAW_KANBAN_WORKSPACE"] = workspace
     # QIQICLAW_PROFILE is the author the kanban_comment tool defaults to.
@@ -2104,9 +2407,8 @@ def _default_spawn(task: Task, workspace: str) -> Optional[int]:
         "chat",
         "-q", prompt,
     ])
-    # Redirect output to a per-task log under QIQICLAW_HOME/kanban/logs/.
-    from qiqiclaw_constants import get_qiqiclaw_home
-    log_dir = get_qiqiclaw_home() / "kanban" / "logs"
+    # Redirect output to a per-task log under the active board's log dir.
+    log_dir = worker_logs_dir(board=board)
     log_dir.mkdir(parents=True, exist_ok=True)
     log_path = log_dir / f"{task.id}.log"
     _rotate_worker_log(log_path, DEFAULT_LOG_ROTATE_BYTES)
@@ -2611,20 +2913,19 @@ def gc_worker_logs(
 # Worker log accessor
 # ---------------------------------------------------------------------------
 
-def worker_log_path(task_id: str) -> Path:
+def worker_log_path(task_id: str, *, board: Optional[str] = None) -> Path:
     """Return the path to a worker's log file. The file may not exist
     (task never spawned, or log already GC'd)."""
-    from qiqiclaw_constants import get_qiqiclaw_home
-    return get_qiqiclaw_home() / "kanban" / "logs" / f"{task_id}.log"
+    return worker_logs_dir(board=board) / f"{task_id}.log"
 
 
 def read_worker_log(
-    task_id: str, *, tail_bytes: Optional[int] = None,
+    task_id: str, *, tail_bytes: Optional[int] = None, board: Optional[str] = None,
 ) -> Optional[str]:
     """Read the worker log for ``task_id``. Returns None if the file
     doesn't exist. If ``tail_bytes`` is set, only the last N bytes are
     returned (useful for the dashboard drawer which shouldn't page megabytes)."""
-    path = worker_log_path(task_id)
+    path = worker_log_path(task_id, board=board)
     if not path.exists():
         return None
     try:

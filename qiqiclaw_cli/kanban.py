@@ -165,10 +165,65 @@ def build_parser(parent_subparsers: argparse._SubParsersAction) -> argparse.Argu
             "or docs/qiqiclaw-kanban-v1-spec.pdf for the full design."
         ),
     )
+    kanban_parser.add_argument(
+        "--board",
+        default=None,
+        metavar="<slug>",
+        help=(
+            "Board slug to operate on. Defaults to the current board "
+            "(set with `qiqiclaw kanban boards switch <slug>` or "
+            "QIQICLAW_KANBAN_BOARD)."
+        ),
+    )
     sub = kanban_parser.add_subparsers(dest="kanban_action")
 
     # --- init ---
     sub.add_parser("init", help="Create kanban.db if missing (idempotent)")
+
+    # --- boards ---
+    p_boards = sub.add_parser(
+        "boards",
+        help="Manage kanban boards (one board per project / workstream)",
+    )
+    boards_sub = p_boards.add_subparsers(dest="boards_action")
+
+    b_list = boards_sub.add_parser("list", aliases=["ls"], help="List boards")
+    b_list.add_argument("--json", action="store_true")
+    b_list.add_argument("--all", action="store_true", help="Include archived boards")
+
+    b_create = boards_sub.add_parser("create", aliases=["new"], help="Create a board")
+    b_create.add_argument("slug")
+    b_create.add_argument("--name", default=None)
+    b_create.add_argument("--description", default=None)
+    b_create.add_argument("--icon", default=None)
+    b_create.add_argument("--color", default=None)
+    b_create.add_argument("--switch", action="store_true")
+    b_create.add_argument("--default-workdir", default=None)
+
+    b_rm = boards_sub.add_parser(
+        "rm",
+        aliases=["remove", "delete"],
+        help="Archive or delete a board",
+    )
+    b_rm.add_argument("slug")
+    b_rm.add_argument("--delete", action="store_true")
+
+    b_switch = boards_sub.add_parser("switch", aliases=["use"], help="Set active board")
+    b_switch.add_argument("slug")
+
+    b_show = boards_sub.add_parser("show", aliases=["current"], help="Show active board")
+    b_show.add_argument("--json", action="store_true")
+
+    b_rename = boards_sub.add_parser("rename", help="Rename board display name")
+    b_rename.add_argument("slug")
+    b_rename.add_argument("name")
+
+    b_set_wd = boards_sub.add_parser(
+        "set-default-workdir",
+        help="Set or clear a board default workdir",
+    )
+    b_set_wd.add_argument("slug")
+    b_set_wd.add_argument("path", nargs="?", default=None)
 
     # --- create ---
     p_create = sub.add_parser("create", help="Create a new task")
@@ -438,6 +493,31 @@ def kanban_command(args: argparse.Namespace) -> int:
             )
         return 0
 
+    if action == "boards":
+        return _dispatch_boards(args)
+
+    board_override = getattr(args, "board", None)
+    prev_board_env = os.environ.get("QIQICLAW_KANBAN_BOARD")
+    restore_board_env = False
+    if board_override:
+        try:
+            normed = kb._normalize_board_slug(board_override)
+        except ValueError as exc:
+            print(f"kanban: {exc}", file=sys.stderr)
+            return 2
+        if not normed:
+            print("kanban: --board requires a slug", file=sys.stderr)
+            return 2
+        if normed != kb.DEFAULT_BOARD and not kb.board_exists(normed):
+            print(
+                f"kanban: board {normed!r} does not exist. "
+                f"Create it with `qiqiclaw kanban boards create {normed}`.",
+                file=sys.stderr,
+            )
+            return 1
+        os.environ["QIQICLAW_KANBAN_BOARD"] = normed
+        restore_board_env = True
+
     # Auto-initialize the DB before dispatching any subcommand. init_db
     # is idempotent, so running it every invocation is cheap (one
     # SELECT against sqlite_master when tables already exist) and
@@ -448,6 +528,11 @@ def kanban_command(args: argparse.Namespace) -> int:
     try:
         kb.init_db()
     except Exception as exc:
+        if restore_board_env:
+            if prev_board_env is None:
+                os.environ.pop("QIQICLAW_KANBAN_BOARD", None)
+            else:
+                os.environ["QIQICLAW_KANBAN_BOARD"] = prev_board_env
         print(f"kanban: could not initialize database: {exc}", file=sys.stderr)
         return 1
 
@@ -490,11 +575,176 @@ def kanban_command(args: argparse.Namespace) -> int:
     except (ValueError, RuntimeError) as exc:
         print(f"kanban: {exc}", file=sys.stderr)
         return 1
+    finally:
+        if restore_board_env:
+            if prev_board_env is None:
+                os.environ.pop("QIQICLAW_KANBAN_BOARD", None)
+            else:
+                os.environ["QIQICLAW_KANBAN_BOARD"] = prev_board_env
 
 
 # ---------------------------------------------------------------------------
 # Handlers
 # ---------------------------------------------------------------------------
+
+def _board_task_counts(slug: str) -> dict[str, int]:
+    try:
+        path = kb.kanban_db_path(board=slug)
+        if not path.exists():
+            return {}
+        with kb.connect(board=slug) as conn:
+            rows = conn.execute(
+                "SELECT status, COUNT(*) AS n FROM tasks GROUP BY status"
+            ).fetchall()
+        return {row["status"]: int(row["n"]) for row in rows}
+    except Exception:
+        return {}
+
+
+def _dispatch_boards(args: argparse.Namespace) -> int:
+    sub = getattr(args, "boards_action", None) or "list"
+    if sub in {"list", "ls"}:
+        return _cmd_boards_list(args)
+    if sub in {"create", "new"}:
+        return _cmd_boards_create(args)
+    if sub in {"rm", "remove", "delete"}:
+        return _cmd_boards_rm(args)
+    if sub in {"switch", "use"}:
+        return _cmd_boards_switch(args)
+    if sub in {"show", "current"}:
+        return _cmd_boards_show(args)
+    if sub == "rename":
+        return _cmd_boards_rename(args)
+    if sub == "set-default-workdir":
+        return _cmd_boards_set_default_workdir(args)
+    print(f"kanban boards: unknown action {sub!r}", file=sys.stderr)
+    return 2
+
+
+def _cmd_boards_list(args: argparse.Namespace) -> int:
+    boards = kb.list_boards(include_archived=bool(getattr(args, "all", False)))
+    current = kb.get_current_board()
+    for board in boards:
+        board["is_current"] = board["slug"] == current
+        board["counts"] = _board_task_counts(board["slug"])
+        board["total"] = sum(board["counts"].values())
+    if getattr(args, "json", False):
+        print(json.dumps(boards, indent=2, ensure_ascii=False))
+        return 0
+    if not boards:
+        print("(no boards)")
+        return 0
+    print(f"{'':2s}  {'SLUG':24s}  {'NAME':28s}  COUNTS")
+    for board in boards:
+        marker = "*" if board["is_current"] else " "
+        counts = board.get("counts") or {}
+        counts_str = ", ".join(f"{k}={v}" for k, v in sorted(counts.items())) or "(empty)"
+        name = board.get("name") or ""
+        if board.get("archived"):
+            name += " [archived]"
+        print(f"{marker:2s}  {board['slug']:24s}  {name:28s}  {counts_str}")
+    print(f"\nCurrent board: {current}")
+    return 0
+
+
+def _cmd_boards_create(args: argparse.Namespace) -> int:
+    try:
+        meta = kb.create_board(
+            args.slug,
+            name=args.name,
+            description=args.description,
+            icon=args.icon,
+            color=args.color,
+            default_workdir=args.default_workdir,
+        )
+    except ValueError as exc:
+        print(f"kanban boards create: {exc}", file=sys.stderr)
+        return 2
+    print(f"Board {meta['slug']!r} created.")
+    print(f"  Display name: {meta.get('name', '')}")
+    print(f"  DB path:      {meta['db_path']}")
+    if getattr(args, "switch", False):
+        kb.set_current_board(meta["slug"])
+        print(f"  Switched to {meta['slug']!r}.")
+    else:
+        print(f"  Use `qiqiclaw kanban boards switch {meta['slug']}` to make it current.")
+    return 0
+
+
+def _cmd_boards_rm(args: argparse.Namespace) -> int:
+    force_delete = getattr(args, "delete", False) or getattr(args, "boards_action", "") == "delete"
+    try:
+        res = kb.remove_board(args.slug, archive=not force_delete)
+    except ValueError as exc:
+        print(f"kanban boards rm: {exc}", file=sys.stderr)
+        return 1
+    if res["action"] == "archived":
+        print(f"Board {res['slug']!r} archived -> {res['new_path']}")
+    else:
+        print(f"Board {res['slug']!r} deleted.")
+    return 0
+
+
+def _cmd_boards_switch(args: argparse.Namespace) -> int:
+    try:
+        normed = kb._normalize_board_slug(args.slug)
+    except ValueError as exc:
+        print(f"kanban boards switch: {exc}", file=sys.stderr)
+        return 2
+    if not normed or not kb.board_exists(normed):
+        print(f"kanban boards switch: board {args.slug!r} does not exist", file=sys.stderr)
+        return 1
+    kb.set_current_board(normed)
+    print(f"Active board is now {normed!r}.")
+    return 0
+
+
+def _cmd_boards_show(args: argparse.Namespace) -> int:
+    current = kb.get_current_board()
+    meta = kb.read_board_metadata(current)
+    counts = _board_task_counts(current)
+    meta["is_current"] = True
+    meta["counts"] = counts
+    meta["total"] = sum(counts.values())
+    if getattr(args, "json", False):
+        print(json.dumps(meta, indent=2, ensure_ascii=False))
+        return 0
+    print(f"Current board: {current}")
+    print(f"  Display name: {meta.get('name', '')}")
+    if meta.get("description"):
+        print(f"  Description:  {meta['description']}")
+    print(f"  DB path:      {meta['db_path']}")
+    print(f"  Tasks:        {meta['total']} total")
+    return 0
+
+
+def _cmd_boards_rename(args: argparse.Namespace) -> int:
+    try:
+        normed = kb._normalize_board_slug(args.slug)
+    except ValueError as exc:
+        print(f"kanban boards rename: {exc}", file=sys.stderr)
+        return 2
+    if not normed or not kb.board_exists(normed):
+        print(f"kanban boards rename: board {args.slug!r} does not exist", file=sys.stderr)
+        return 1
+    meta = kb.write_board_metadata(normed, name=args.name)
+    print(f"Board {normed!r} renamed to {meta['name']!r}.")
+    return 0
+
+
+def _cmd_boards_set_default_workdir(args: argparse.Namespace) -> int:
+    try:
+        normed = kb._normalize_board_slug(args.slug)
+    except ValueError as exc:
+        print(f"kanban boards set-default-workdir: {exc}", file=sys.stderr)
+        return 2
+    if not normed or not kb.board_exists(normed):
+        print(f"kanban boards set-default-workdir: board {args.slug!r} does not exist", file=sys.stderr)
+        return 1
+    meta = kb.write_board_metadata(normed, default_workdir=args.path)
+    val = meta.get("default_workdir")
+    print(f"Board {normed!r} default workdir {'set to ' + repr(val) if val else 'cleared'}.")
+    return 0
 
 def _profile_author() -> str:
     """Best-effort author name for an interactive CLI call."""
@@ -618,6 +868,7 @@ def _cmd_create(args: argparse.Namespace) -> int:
             idempotency_key=getattr(args, "idempotency_key", None),
             max_runtime_seconds=max_runtime,
             skills=getattr(args, "skills", None) or None,
+            board=kb.get_current_board(),
         )
         task = kb.get_task(conn, task_id)
     if getattr(args, "json", False):

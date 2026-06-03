@@ -175,35 +175,21 @@ export async function listBoards(
   profile?: string,
 ): Promise<KanbanResult<KanbanBoard[]>> {
   if (isRemoteOnlyMode()) return unsupportedInRemote();
-  const res = await listTasks({ includeArchived, profile });
+  const args = ["boards", "list", "--json"];
+  if (includeArchived) args.push("--all");
+  const res = await runKanban(args, { profile, parseJson: true });
   if (!res.success) return { success: false, error: res.error };
-  const tasks = res.data || [];
-  const counts: Record<string, number> = {};
-  for (const task of tasks) {
-    counts[task.status] = (counts[task.status] || 0) + 1;
-  }
-  return {
-    success: true,
-    data: [
-      {
-        slug: "default",
-        name: "QiQiClaw",
-        description: "Default QiQiClaw kanban board",
-        is_current: true,
-        archived: false,
-        total: tasks.length,
-        counts,
-      },
-    ],
-  };
+  return { success: true, data: res.data as KanbanBoard[] };
 }
 
 export async function currentBoard(
   profile?: string,
 ): Promise<KanbanResult<string>> {
   if (isRemoteOnlyMode()) return unsupportedInRemote();
-  void profile;
-  return { success: true, data: "default" };
+  const res = await runKanban(["boards", "show", "--json"], { profile, parseJson: true });
+  if (!res.success) return { success: false, error: res.error };
+  const board = res.data as KanbanBoard | undefined;
+  return { success: true, data: board?.slug || "default" };
 }
 
 export async function switchBoard(
@@ -212,12 +198,8 @@ export async function switchBoard(
 ): Promise<KanbanResult<void>> {
   if (isRemoteOnlyMode()) return unsupportedInRemote();
   if (!slug) return { success: false, error: "Missing board slug" };
-  void profile;
-  if (slug === "default") return { success: true };
-  return {
-    success: false,
-    error: "QiQiClaw CLI currently supports the default kanban board only.",
-  };
+  const res = await runKanban(["boards", "switch", slug], { profile });
+  return { success: res.success, error: res.error };
 }
 
 export async function createBoard(
@@ -228,14 +210,11 @@ export async function createBoard(
 ): Promise<KanbanResult<void>> {
   if (isRemoteOnlyMode()) return unsupportedInRemote();
   if (!slug) return { success: false, error: "Missing board slug" };
-  void name;
-  void switchAfter;
-  void profile;
-  if (slug === "default") return { success: true };
-  return {
-    success: false,
-    error: "QiQiClaw CLI currently supports the default kanban board only.",
-  };
+  const args = ["boards", "create", slug];
+  if (name) args.push("--name", name);
+  if (switchAfter) args.push("--switch");
+  const res = await runKanban(args, { profile });
+  return { success: res.success, error: res.error };
 }
 
 export async function removeBoard(
@@ -245,12 +224,10 @@ export async function removeBoard(
 ): Promise<KanbanResult<void>> {
   if (isRemoteOnlyMode()) return unsupportedInRemote();
   if (!slug) return { success: false, error: "Missing board slug" };
-  void hardDelete;
-  void profile;
-  return {
-    success: false,
-    error: "The default QiQiClaw kanban board cannot be removed.",
-  };
+  const args = ["boards", "rm", slug];
+  if (hardDelete) args.push("--delete");
+  const res = await runKanban(args, { profile });
+  return { success: res.success, error: res.error };
 }
 
 export async function listTasks(

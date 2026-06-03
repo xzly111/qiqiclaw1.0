@@ -29,20 +29,31 @@ vi.mock("../src/main/ssh-remote", () => ({
   sshListClaw3dHqTasks: vi.fn(),
 }));
 
-import { currentBoard, listBoards, switchBoard } from "../src/main/kanban";
+import {
+  createBoard,
+  currentBoard,
+  listBoards,
+  removeBoard,
+  switchBoard,
+} from "../src/main/kanban";
 
-describe("QiQiClaw single-board kanban adapter", () => {
+describe("QiQiClaw multi-board kanban adapter", () => {
   beforeEach(() => {
     execFileSpy.mockReset();
   });
 
-  it("synthesizes the default board from `kanban list --json`", async () => {
+  it("lists real boards through `kanban boards list --json`", async () => {
     execFileSpy.mockImplementation((_bin, _args, _opts, cb) => {
       cb(
         null,
         JSON.stringify([
-          { id: "1", title: "A", status: "todo" },
-          { id: "2", title: "B", status: "done" },
+          {
+            slug: "default",
+            name: "QiQiClaw",
+            is_current: true,
+            total: 2,
+            counts: { todo: 1, done: 1 },
+          },
         ]),
         "",
       );
@@ -61,20 +72,34 @@ describe("QiQiClaw single-board kanban adapter", () => {
     expect(execFileSpy.mock.calls[0][1]).toEqual([
       "qiqiclaw",
       "kanban",
+      "boards",
       "list",
       "--json",
     ]);
   });
 
-  it("does not call unsupported `kanban boards` commands", async () => {
-    await expect(currentBoard()).resolves.toEqual({
+  it("uses real board management commands", async () => {
+    execFileSpy.mockImplementation((_bin, args, _opts, cb) => {
+      if (args.includes("show")) cb(null, JSON.stringify({ slug: "proj-a" }), "");
+      else cb(null, "", "");
+    });
+
+    await expect(currentBoard()).resolves.toEqual({ success: true, data: "proj-a" });
+    await expect(switchBoard("proj-b")).resolves.toEqual({ success: true, error: undefined });
+    await expect(createBoard("proj-c", "Project C", true)).resolves.toEqual({
       success: true,
-      data: "default",
+      error: undefined,
     });
-    await expect(switchBoard("default")).resolves.toEqual({ success: true });
-    await expect(switchBoard("other")).resolves.toMatchObject({
-      success: false,
+    await expect(removeBoard("proj-d", true)).resolves.toEqual({
+      success: true,
+      error: undefined,
     });
-    expect(execFileSpy).not.toHaveBeenCalled();
+
+    expect(execFileSpy.mock.calls.map((call) => call[1])).toEqual([
+      ["qiqiclaw", "kanban", "boards", "show", "--json"],
+      ["qiqiclaw", "kanban", "boards", "switch", "proj-b"],
+      ["qiqiclaw", "kanban", "boards", "create", "proj-c", "--name", "Project C", "--switch"],
+      ["qiqiclaw", "kanban", "boards", "rm", "proj-d", "--delete"],
+    ]);
   });
 });
