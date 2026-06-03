@@ -113,11 +113,15 @@ describe("Skills.tsx — Install button (issue #310 diagnosis)", () => {
       expect(listInstalledSkills).toHaveBeenCalled();
     });
 
-    const browseTab = view.container.querySelectorAll(
-      ".skills-tab",
-    )[1] as HTMLButtonElement;
+    let browseTab: HTMLButtonElement | null = null;
+    await waitFor(() => {
+      browseTab = view.container.querySelectorAll(
+        ".skills-tab",
+      )[1] as HTMLButtonElement | null;
+      expect(browseTab).toBeTruthy();
+    });
     await act(async () => {
-      fireEvent.click(browseTab);
+      fireEvent.click(browseTab!);
     });
 
     let installBtn: HTMLButtonElement | null = null;

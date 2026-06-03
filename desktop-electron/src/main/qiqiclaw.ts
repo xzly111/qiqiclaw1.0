@@ -6,7 +6,8 @@ import {
   appendFileSync,
   unlinkSync,
   mkdirSync,
-  createWriteStream,
+  openSync,
+  closeSync,
 } from "fs";
 import { join } from "path";
 import http from "http";
@@ -1211,7 +1212,25 @@ export function startGateway(profile?: string): boolean {
     // ignore
   }
   const logPath = join(logDir, "gateway-stderr.log");
-  const stderrStream = createWriteStream(logPath, { flags: "a" });
+  let stderrFd: number | "ignore" = "ignore";
+  try {
+    stderrFd = openSync(logPath, "a");
+  } catch (err) {
+    console.error(
+      `[gateway] Could not open ${logPath} for stderr logging:`,
+      err instanceof Error ? err.message : String(err),
+    );
+  }
+  let stderrFdClosed = false;
+  const closeGatewayStderrFd = (): void => {
+    if (stderrFdClosed || typeof stderrFd !== "number") return;
+    stderrFdClosed = true;
+    try {
+      closeSync(stderrFd);
+    } catch {
+      // ignore
+    }
+  };
 
   gatewayProcess = spawn(
     QIQICLAW_PYTHON,
@@ -1219,7 +1238,7 @@ export function startGateway(profile?: string): boolean {
     {
       cwd: QIQICLAW_REPO,
       env: gatewayEnv,
-      stdio: ["ignore", "ignore", stderrStream],
+      stdio: ["ignore", "ignore", stderrFd],
       detached: true,
       ...HIDDEN_SUBPROCESS_OPTIONS,
     },
@@ -1227,12 +1246,14 @@ export function startGateway(profile?: string): boolean {
 
   gatewayProcess.on("error", (err) => {
     console.error("[gateway] Failed to spawn gateway process:", err.message);
+    closeGatewayStderrFd();
     gatewayProcess = null;
     gatewayStartedByApp = false;
     apiServerAvailable = false;
   });
 
   gatewayProcess.on("close", (code, signal) => {
+    closeGatewayStderrFd();
     if (code !== null && code !== 0) {
       console.error(
         `[gateway] Process exited with code ${code}${signal ? ` (signal: ${signal})` : ""}. ` +
