@@ -1471,6 +1471,22 @@ export function restartGateway(profile?: string): void {
 }
 
 export function restartInstalledGateway(profile?: string): Promise<boolean> {
+  return runGatewayLifecycleCommand("restart", profile, 45000);
+}
+
+export function startInstalledGateway(profile?: string): Promise<boolean> {
+  return runGatewayLifecycleCommand("start", profile, 45000);
+}
+
+export function stopInstalledGateway(profile?: string): Promise<boolean> {
+  return runGatewayLifecycleCommand("stop", profile, 30000);
+}
+
+function runGatewayLifecycleCommand(
+  action: "start" | "stop" | "restart",
+  profile?: string,
+  timeout = 45000,
+): Promise<boolean> {
   if (isRemoteMode()) return Promise.resolve(false);
   if (!existsSync(QIQICLAW_PYTHON) || !existsSync(QIQICLAW_REPO)) {
     return Promise.resolve(false);
@@ -1480,7 +1496,7 @@ export function restartInstalledGateway(profile?: string): Promise<boolean> {
   if (profile && profile !== "default") {
     args.push("-p", profile);
   }
-  args.push("gateway", "restart");
+  args.push("gateway", action);
 
   return new Promise((resolve) => {
     execFile(
@@ -1489,13 +1505,13 @@ export function restartInstalledGateway(profile?: string): Promise<boolean> {
       {
         cwd: QIQICLAW_REPO,
         env: buildQiqiclawEnv({ TERM: "dumb" }),
-        timeout: 45000,
+        timeout,
         ...HIDDEN_SUBPROCESS_OPTIONS,
       },
       (error, stdout, stderr) => {
         if (error) {
           console.error(
-            "[gateway] CLI restart failed:",
+            `[gateway] CLI ${action} failed:`,
             stripAnsi(stderr || stdout || error.message).slice(0, 500),
           );
           resolve(false);

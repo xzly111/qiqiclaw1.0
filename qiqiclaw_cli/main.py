@@ -8439,6 +8439,18 @@ def main():
     # gateway setup
     gateway_subparsers.add_parser("setup", help="Configure messaging platforms")
 
+    gateway_setup_schema = gateway_subparsers.add_parser(
+        "setup-schema",
+        help="Emit structured gateway setup schema for desktop/UI clients",
+    )
+    gateway_setup_schema.add_argument("--json", action="store_true", default=True)
+
+    gateway_setup_status = gateway_subparsers.add_parser(
+        "setup-status",
+        help="Emit structured gateway setup status for desktop/UI clients",
+    )
+    gateway_setup_status.add_argument("--json", action="store_true", default=True)
+
     # gateway migrate-legacy
     gateway_migrate_legacy = gateway_subparsers.add_parser(
         "migrate-legacy",

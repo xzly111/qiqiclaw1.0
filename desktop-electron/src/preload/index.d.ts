@@ -28,6 +28,49 @@ interface InstallProgress {
   log: string;
 }
 
+interface GatewaySetupField {
+  name: string;
+  prompt: string;
+  password: boolean;
+  help: string;
+  is_allowlist: boolean;
+}
+
+interface GatewaySetupPlatform {
+  key: string;
+  label: string;
+  emoji: string;
+  token_var: string;
+  status: string;
+  setup_instructions: string[];
+  vars: GatewaySetupField[];
+  has_interactive_setup: boolean;
+  install_hint: string;
+  source: string;
+}
+
+interface GatewaySetupSchema {
+  version: number;
+  home: string;
+  platforms: GatewaySetupPlatform[];
+}
+
+interface GatewaySetupStatus extends GatewaySetupSchema {
+  service_installed: boolean;
+  service_running: boolean;
+  gateway_pids: number[];
+  running: boolean;
+  supports_systemd: boolean;
+  supports_launchd: boolean;
+  runtime_health: string[];
+  api_server: {
+    enabled: boolean;
+    has_key: boolean;
+    host: string;
+    port: number;
+  };
+}
+
 /**
  * Shape of a credential-pool entry as the upstream engine expects
  * (issue #367). Old entries written by the renderer with just
@@ -298,6 +341,8 @@ interface QiQiClawAPI {
   startGateway: () => Promise<boolean>;
   stopGateway: () => Promise<boolean>;
   gatewayStatus: () => Promise<boolean>;
+  gatewaySetupSchema: (profile?: string) => Promise<GatewaySetupSchema>;
+  gatewaySetupStatus: (profile?: string) => Promise<GatewaySetupStatus>;
 
   // Platform toggles
   getPlatformEnabled: (profile?: string) => Promise<Record<string, boolean>>;

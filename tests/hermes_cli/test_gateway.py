@@ -53,6 +53,91 @@ def test_run_gateway_exits_nonzero_when_start_gateway_reports_failure(monkeypatc
     assert calls == [(True, None)]
 
 
+def test_gateway_setup_schema_exposes_cli_platform_fields(monkeypatch, tmp_path):
+    monkeypatch.setenv("QIQICLAW_HOME", str(tmp_path))
+    monkeypatch.setattr(gateway, "get_qiqiclaw_home", lambda: tmp_path)
+
+    schema = gateway.gateway_setup_schema()
+    platforms = {p["key"]: p for p in schema["platforms"]}
+
+    assert schema["version"] == 1
+    assert platforms["telegram"]["token_var"] == "TELEGRAM_BOT_TOKEN"
+    assert [v["name"] for v in platforms["telegram"]["vars"]] == [
+        "TELEGRAM_BOT_TOKEN",
+        "TELEGRAM_ALLOWED_USERS",
+        "TELEGRAM_HOME_CHANNEL",
+    ]
+    assert platforms["feishu"]["has_interactive_setup"] is True
+    assert "FEISHU_APP_ID" in [v["name"] for v in platforms["feishu"]["vars"]]
+
+
+def test_gateway_setup_status_reports_service_and_api(monkeypatch, tmp_path):
+    monkeypatch.setenv("QIQICLAW_HOME", str(tmp_path))
+    monkeypatch.setattr(gateway, "get_qiqiclaw_home", lambda: tmp_path)
+    monkeypatch.setattr(gateway, "_is_service_installed", lambda: True)
+    monkeypatch.setattr(gateway, "_is_service_running", lambda: False)
+    monkeypatch.setattr(gateway, "find_gateway_pids", lambda: [123])
+    monkeypatch.setattr(gateway, "supports_systemd_services", lambda: True)
+    monkeypatch.setattr(gateway, "is_macos", lambda: False)
+    monkeypatch.setattr(gateway, "_runtime_health_lines", lambda: ["ok"])
+    monkeypatch.setattr(
+        gateway,
+        "get_env_value",
+        lambda key: {
+            "API_SERVER_ENABLED": "true",
+            "API_SERVER_KEY": "secret",
+            "API_SERVER_HOST": "127.0.0.1",
+            "API_SERVER_PORT": "8642",
+        }.get(key, ""),
+    )
+
+    status = gateway.gateway_setup_status()
+
+    assert status["service_installed"] is True
+    assert status["service_running"] is False
+    assert status["gateway_pids"] == [123]
+    assert status["running"] is True
+    assert status["api_server"] == {
+        "enabled": True,
+        "has_key": True,
+        "host": "127.0.0.1",
+        "port": 8642,
+    }
+
+
+def test_gateway_setup_status_reads_api_server_config_yaml(monkeypatch, tmp_path):
+    monkeypatch.setenv("QIQICLAW_HOME", str(tmp_path))
+    monkeypatch.setattr(gateway, "get_qiqiclaw_home", lambda: tmp_path)
+    monkeypatch.setattr(gateway, "_is_service_installed", lambda: False)
+    monkeypatch.setattr(gateway, "_is_service_running", lambda: False)
+    monkeypatch.setattr(gateway, "find_gateway_pids", lambda: [])
+    monkeypatch.setattr(gateway, "supports_systemd_services", lambda: True)
+    monkeypatch.setattr(gateway, "is_macos", lambda: False)
+    monkeypatch.setattr(gateway, "_runtime_health_lines", lambda: [])
+    monkeypatch.setattr(gateway, "get_env_value", lambda key: "")
+    (tmp_path / "config.yaml").write_text(
+        """
+platforms:
+  api_server:
+    enabled: true
+    extra:
+      key: yaml-secret
+      host: 0.0.0.0
+      port: 9999
+""",
+        encoding="utf-8",
+    )
+
+    status = gateway.gateway_setup_status()
+
+    assert status["api_server"] == {
+        "enabled": True,
+        "has_key": True,
+        "host": "0.0.0.0",
+        "port": 9999,
+    }
+
+
 class TestSystemdLingerStatus:
     def test_reports_enabled(self, monkeypatch):
         monkeypatch.setattr(gateway, "is_linux", lambda: True)

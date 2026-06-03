@@ -55,6 +55,8 @@ import {
   stopHealthPolling,
   restartGateway,
   restartInstalledGateway,
+  startInstalledGateway,
+  stopInstalledGateway,
   stopInstalledGatewayService,
   ensureLocalApiUsable,
   ensureSshTunnelIfNeeded,
@@ -62,6 +64,10 @@ import {
   getRemoteAuthHeader,
   coerceQiqiclawGatewayUrl,
 } from "./qiqiclaw";
+import {
+  getGatewaySetupSchema,
+  getGatewaySetupStatus,
+} from "./gateway-setup";
 import {
   startSshTunnel,
   stopSshTunnel,
@@ -1023,7 +1029,8 @@ function setupIPC(): void {
       // spawn a non-existent local hermes-agent (issue #266).
       return false;
     }
-    return startGateway();
+    const started = await startInstalledGateway();
+    return started || startGateway();
   });
   ipcMain.handle("stop-gateway", async () => {
     const conn = getConnectionConfig();
@@ -1035,7 +1042,8 @@ function setupIPC(): void {
       // No local gateway to stop in pure remote mode.
       return true;
     }
-    stopGateway(true);
+    const stopped = await stopInstalledGateway();
+    if (!stopped) stopGateway(true);
     return true;
   });
   ipcMain.handle("gateway-status", () => {
@@ -1043,6 +1051,12 @@ function setupIPC(): void {
     if (conn.mode === "ssh" && conn.ssh) return sshGatewayStatus(conn.ssh);
     return isGatewayRunning();
   });
+  ipcMain.handle("gateway-setup-schema", (_event, profile?: string) =>
+    getGatewaySetupSchema(profile),
+  );
+  ipcMain.handle("gateway-setup-status", (_event, profile?: string) =>
+    getGatewaySetupStatus(profile),
+  );
 
   // Platform toggles (config.yaml platforms section)
   ipcMain.handle("get-platform-enabled", (_event, profile?: string) => {

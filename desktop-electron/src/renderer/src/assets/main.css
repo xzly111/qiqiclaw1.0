@@ -3394,6 +3394,19 @@ body {
   color: var(--text-muted);
 }
 
+.settings-gateway-status.warning {
+  color: var(--warning);
+}
+
+.settings-gateway-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  margin-top: 10px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
 /* Platform cards in Gateway */
 .settings-platform-card {
   border: 1px solid var(--border);
@@ -3406,6 +3419,7 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 14px;
 }
 
 .settings-platform-left {
@@ -3438,6 +3452,22 @@ body {
   margin-top: 14px;
   padding-top: 14px;
   border-top: 1px solid var(--border);
+}
+
+.settings-platform-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.settings-gateway-instructions {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 14px;
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 1.5;
 }
 
 .settings-platform-fields .settings-field:last-child {

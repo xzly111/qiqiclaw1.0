@@ -5,6 +5,7 @@ Handles: qiqiclaw gateway [run|start|stop|restart|status|install|uninstall|setup
 """
 
 import asyncio
+import json
 import os
 import shlex
 import shutil
@@ -3055,6 +3056,121 @@ def _platform_status(platform: dict) -> str:
     return "not configured"
 
 
+def _gateway_platform_schema(platform: dict) -> dict:
+    """Return a JSON-serializable platform setup descriptor.
+
+    This is the non-interactive data layer behind ``qiqiclaw gateway setup``.
+    The terminal wizard still owns interactive flows such as QR login; desktop
+    and other UIs can consume this schema to render native forms for the fields
+    that are plain env/config values.
+    """
+    entry = platform.get("_registry_entry")
+    vars_schema = []
+    for var in platform.get("vars") or []:
+        vars_schema.append({
+            "name": var.get("name", ""),
+            "prompt": var.get("prompt") or var.get("name", ""),
+            "password": bool(var.get("password", False)),
+            "help": var.get("help", ""),
+            "is_allowlist": bool(var.get("is_allowlist", False)),
+        })
+    key = platform.get("key", "")
+    return {
+        "key": key,
+        "label": platform.get("label", key),
+        "emoji": platform.get("emoji", "🔌"),
+        "token_var": platform.get("token_var", ""),
+        "status": _platform_status(platform),
+        "setup_instructions": list(platform.get("setup_instructions") or []),
+        "vars": vars_schema,
+        "has_interactive_setup": _builtin_setup_fn(key) is not None or (
+            entry is not None and entry.setup_fn is not None
+        ),
+        "install_hint": platform.get("install_hint", ""),
+        "source": "plugin" if entry is not None else "builtin",
+    }
+
+
+def gateway_setup_schema() -> dict:
+    """Return the structured setup schema shared by CLI and desktop UIs."""
+    platforms = [_gateway_platform_schema(p) for p in _all_platforms()]
+    return {
+        "version": 1,
+        "home": str(get_qiqiclaw_home()),
+        "platforms": platforms,
+    }
+
+
+def gateway_setup_status() -> dict:
+    """Return structured gateway service/platform status for UI clients."""
+    platforms = [_gateway_platform_schema(p) for p in _all_platforms()]
+    try:
+        pids = find_gateway_pids()
+    except Exception:
+        pids = []
+    service_installed = _is_service_installed()
+    service_running = _is_service_running()
+    runtime_lines = _runtime_health_lines()
+    return {
+        "version": 1,
+        "home": str(get_qiqiclaw_home()),
+        "service_installed": service_installed,
+        "service_running": service_running,
+        "gateway_pids": pids,
+        "running": service_running or bool(pids),
+        "supports_systemd": supports_systemd_services(),
+        "supports_launchd": is_macos(),
+        "platforms": platforms,
+        "runtime_health": runtime_lines,
+        "api_server": _api_server_status(),
+    }
+
+
+def _api_server_status() -> dict:
+    """Return API server status using the same merged config as gateway run."""
+    enabled = (get_env_value("API_SERVER_ENABLED") or "").lower() in (
+        "true",
+        "1",
+        "yes",
+    )
+    key = get_env_value("API_SERVER_KEY") or ""
+    host = get_env_value("API_SERVER_HOST") or "127.0.0.1"
+    port_raw = get_env_value("API_SERVER_PORT") or ""
+
+    try:
+        from gateway.config import Platform, load_gateway_config
+
+        config = load_gateway_config()
+        api_config = config.platforms.get(Platform.API_SERVER)
+        if api_config is not None:
+            enabled = enabled or bool(api_config.enabled)
+            key = key or str(api_config.extra.get("key") or "")
+            host = str(api_config.extra.get("host") or host)
+            port_raw = str(api_config.extra.get("port") or port_raw)
+    except Exception:
+        pass
+
+    try:
+        port = int(port_raw or 8642)
+    except (TypeError, ValueError):
+        port = 8642
+
+    return {
+        "enabled": enabled,
+        "has_key": bool(key),
+        "host": host,
+        "port": port,
+    }
+
+
+def print_gateway_setup_schema_json() -> None:
+    print(json.dumps(gateway_setup_schema(), indent=2, ensure_ascii=False))
+
+
+def print_gateway_setup_status_json() -> None:
+    print(json.dumps(gateway_setup_status(), indent=2, ensure_ascii=False))
+
+
 def _runtime_health_lines() -> list[str]:
     """Summarize the latest persisted gateway runtime health state."""
     try:
@@ -4235,6 +4351,14 @@ def _gateway_command_inner(args):
 
     if subcmd == "setup":
         gateway_setup()
+        return
+
+    if subcmd == "setup-schema":
+        print_gateway_setup_schema_json()
+        return
+
+    if subcmd == "setup-status":
+        print_gateway_setup_status_json()
         return
 
     # Service management commands

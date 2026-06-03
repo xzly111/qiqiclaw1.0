@@ -128,6 +128,8 @@ describe("Legacy APIs preserved (backward compat)", () => {
     "startGateway",
     "stopGateway",
     "gatewayStatus",
+    "gatewaySetupSchema",
+    "gatewaySetupStatus",
     "getPlatformEnabled",
     "setPlatformEnabled",
     // Sessions

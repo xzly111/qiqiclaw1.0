@@ -405,6 +405,10 @@ const qiqiclawAPI = {
   startGateway: (): Promise<boolean> => ipcRenderer.invoke("start-gateway"),
   stopGateway: (): Promise<boolean> => ipcRenderer.invoke("stop-gateway"),
   gatewayStatus: (): Promise<boolean> => ipcRenderer.invoke("gateway-status"),
+  gatewaySetupSchema: (profile?: string) =>
+    ipcRenderer.invoke("gateway-setup-schema", profile),
+  gatewaySetupStatus: (profile?: string) =>
+    ipcRenderer.invoke("gateway-setup-status", profile),
 
   // Platform toggles
   getPlatformEnabled: (profile?: string): Promise<Record<string, boolean>> =>
