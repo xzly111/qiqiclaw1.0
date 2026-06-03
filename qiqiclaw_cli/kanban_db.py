@@ -65,6 +65,7 @@ _CTX_MAX_COMMENT_BYTES  = 2 * 1024   # 2 KB per comment
 
 DEFAULT_BOARD = "default"
 _BOARD_SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9\-_]{0,63}$")
+_UNSET = object()
 
 
 def _normalize_board_slug(slug: Optional[str]) -> Optional[str]:
@@ -225,7 +226,7 @@ def write_board_metadata(
     icon: Optional[str] = None,
     color: Optional[str] = None,
     archived: Optional[bool] = None,
-    default_workdir: Optional[str] = None,
+    default_workdir: Any = _UNSET,
 ) -> dict:
     slug = _normalize_board_slug(board) or DEFAULT_BOARD
     meta = read_board_metadata(slug)
@@ -240,7 +241,7 @@ def write_board_metadata(
         meta["color"] = str(color)
     if archived is not None:
         meta["archived"] = bool(archived)
-    if default_workdir is not None:
+    if default_workdir is not _UNSET:
         meta["default_workdir"] = str(default_workdir) if default_workdir else None
     if not meta.get("created_at"):
         meta["created_at"] = int(time.time())

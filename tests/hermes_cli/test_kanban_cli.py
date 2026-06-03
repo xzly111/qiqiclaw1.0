@@ -32,6 +32,8 @@ def kanban_home(tmp_path, monkeypatch):
     [
         ("scratch",              ("scratch", None)),
         ("worktree",              ("worktree", None)),
+        ("worktree:/tmp/tree",     ("worktree", "/tmp/tree")),
+        ("dir",                   ("dir", None)),
         ("dir:/tmp/work",         ("dir", "/tmp/work")),
     ],
 )
@@ -46,7 +48,7 @@ def test_parse_workspace_flag_expands_user():
     assert not path.startswith("~")
 
 
-@pytest.mark.parametrize("bad", ["cloud", "dir:", "", "worktree:/x"])
+@pytest.mark.parametrize("bad", ["cloud", "dir:", "worktree:", ""])
 def test_parse_workspace_flag_rejects(bad):
     if not bad:
         # Empty -> defaults; not an error.

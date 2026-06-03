@@ -93,6 +93,14 @@ def test_default_workdir_applies_to_persistent_workspace_kinds(kanban_home):
     assert task.workspace_path == str(default_dir)
 
 
+def test_default_workdir_can_be_cleared(kanban_home):
+    kb.create_board("proj-a", default_workdir=str(kanban_home / "checkout"))
+
+    meta = kb.write_board_metadata("proj-a", default_workdir=None)
+
+    assert meta["default_workdir"] is None
+
+
 def test_default_spawn_pins_board_environment(kanban_home, monkeypatch):
     captured: dict[str, object] = {}
 
@@ -140,6 +148,8 @@ def test_default_spawn_pins_board_environment(kanban_home, monkeypatch):
 
 def test_archived_boards_are_hidden_unless_requested(kanban_home):
     kb.create_board("old-proj", name="Old Project")
+    with kb.connect(board="old-proj") as conn:
+        kb.create_task(conn, title="Archived task", board="old-proj")
     kb.remove_board("old-proj")
 
     visible = [board["slug"] for board in kb.list_boards()]
@@ -150,3 +160,4 @@ def test_archived_boards_are_hidden_unless_requested(kanban_home):
     assert len(archived) == 1
     assert archived[0]["archived"] is True
     assert archived[0]["name"] == "Old Project"
+    assert Path(archived[0]["db_path"]).exists()

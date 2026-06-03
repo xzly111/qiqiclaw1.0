@@ -76,22 +76,25 @@ def _task_to_dict(t: kb.Task) -> dict[str, Any]:
 def _parse_workspace_flag(value: str) -> tuple[str, Optional[str]]:
     """Parse ``--workspace`` into ``(kind, path|None)``.
 
-    Accepts: ``scratch``, ``worktree``, ``dir:<path>``.
+    Accepts: ``scratch``, ``worktree``, ``worktree:<path>``, ``dir``, ``dir:<path>``.
     """
     if not value:
         return ("scratch", None)
     v = value.strip()
-    if v in ("scratch", "worktree"):
+    if v == "scratch":
         return (v, None)
-    if v.startswith("dir:"):
-        path = v[len("dir:"):].strip()
+    if v in ("worktree", "dir"):
+        return (v, None)
+    if v.startswith("dir:") or v.startswith("worktree:"):
+        kind, raw_path = v.split(":", 1)
+        path = raw_path.strip()
         if not path:
             raise argparse.ArgumentTypeError(
-                "--workspace dir: 需要在冒号后提供路径"
+                f"--workspace {kind}: 需要在冒号后提供路径"
             )
-        return ("dir", os.path.expanduser(path))
+        return (kind, os.path.expanduser(path))
     raise argparse.ArgumentTypeError(
-        f"未知的 --workspace 值 {value!r}: 请使用 scratch, worktree, 或 dir:<path>"
+        f"未知的 --workspace 值 {value!r}: 请使用 scratch, worktree, worktree:<path>, dir, 或 dir:<path>"
     )
 
 
@@ -587,12 +590,12 @@ def kanban_command(args: argparse.Namespace) -> int:
 # Handlers
 # ---------------------------------------------------------------------------
 
-def _board_task_counts(slug: str) -> dict[str, int]:
+def _board_task_counts(slug: str, db_path: Optional[str] = None) -> dict[str, int]:
     try:
-        path = kb.kanban_db_path(board=slug)
+        path = Path(db_path) if db_path else kb.kanban_db_path(board=slug)
         if not path.exists():
             return {}
-        with kb.connect(board=slug) as conn:
+        with kb.connect(path) as conn:
             rows = conn.execute(
                 "SELECT status, COUNT(*) AS n FROM tasks GROUP BY status"
             ).fetchall()
@@ -626,7 +629,7 @@ def _cmd_boards_list(args: argparse.Namespace) -> int:
     current = kb.get_current_board()
     for board in boards:
         board["is_current"] = board["slug"] == current
-        board["counts"] = _board_task_counts(board["slug"])
+        board["counts"] = _board_task_counts(board["slug"], board.get("db_path"))
         board["total"] = sum(board["counts"].values())
     if getattr(args, "json", False):
         print(json.dumps(boards, indent=2, ensure_ascii=False))
