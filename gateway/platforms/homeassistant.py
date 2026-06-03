@@ -286,14 +286,14 @@ class HomeAssistantAdapter(BasePlatformAdapter):
             return
 
         # Apply domain/entity watch filters. Explicit filters narrow the
-        # stream; otherwise, default to forwarding all events.
+        # stream; no filters means drop everything unless watch_all is set.
         domain = entity_id.split(".")[0] if "." in entity_id else ""
         if self._watch_domains or self._watch_entities:
             domain_match = domain in self._watch_domains if self._watch_domains else False
             entity_match = entity_id in self._watch_entities if self._watch_entities else False
             if not domain_match and not entity_match:
                 return
-        elif not self._watch_all and (self._watch_domains or self._watch_entities):
+        elif not self._watch_all:
             return
 
         # Apply cooldown

@@ -62,6 +62,8 @@ def _make_background_cli_stub():
     cli._spinner_text = ""
     cli.bell_on_complete = False
     cli.final_response_markdown = "strip"
+    cli.plan_mode = False
+    cli.semantic_highlight = False
     return cli
 
 

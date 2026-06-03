@@ -15,14 +15,17 @@ from pathlib import Path
 def _legacy_env(name: str, default: str | None = None) -> str | None:
     """Resolve a QiQiClaw-prefixed environment variable.
 
-    Checks ``QIQICLAW_{name}``, then *default*.
+    Checks ``QIQICLAW_{name}``, then legacy ``HERMES_{name}``, then *default*.
 
     Example::
 
         timeout = _legacy_env("API_TIMEOUT", "1800")
         # Tries: QIQICLAW_API_TIMEOUT -> "1800"
     """
-    return os.getenv(f"QIQICLAW_{name}", default)
+    qiqiclaw_value = os.getenv(f"QIQICLAW_{name}")
+    if qiqiclaw_value is not None:
+        return qiqiclaw_value
+    return os.getenv(f"HERMES_{name}", default)
 
 
 def _set_legacy_env(name: str, value: str) -> None:

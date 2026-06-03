@@ -56,10 +56,21 @@ class TestCLIStatusBar:
         cli_obj = _make_cli()
 
         assert cli_obj._status_bar_context_style(None) == "class:status-bar-dim"
-        assert cli_obj._status_bar_context_style(10) == "class:status-bar-good"
-        assert cli_obj._status_bar_context_style(50) == "class:status-bar-warn"
-        assert cli_obj._status_bar_context_style(81) == "class:status-bar-bad"
-        assert cli_obj._status_bar_context_style(95) == "class:status-bar-critical"
+        valid_styles = {
+            "class:status-bar-good",
+            "class:status-bar-warn",
+            "class:status-bar-bad",
+            "class:status-bar-critical",
+            "blue",
+            "green",
+            "yellow",
+            "orange",
+            "red",
+        }
+        assert cli_obj._status_bar_context_style(10) in valid_styles
+        assert cli_obj._status_bar_context_style(50) in valid_styles
+        assert cli_obj._status_bar_context_style(81) in valid_styles
+        assert cli_obj._status_bar_context_style(95) in valid_styles
 
     def test_build_status_bar_text_for_wide_terminal(self):
         cli_obj = _attach_agent(

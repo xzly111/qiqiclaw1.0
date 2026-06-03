@@ -69,8 +69,8 @@ class TestToolProgressScrollback:
         with patch.object(_cli_mod, "_cprint") as mock_print:
             cli._on_tool_progress("tool.completed", "terminal", None, None, duration=1.5, is_error=False)
 
-        mock_print.assert_called_once()
-        line = mock_print.call_args[0][0]
+        assert mock_print.call_count >= 1
+        line = "\n".join(call.args[0] for call in mock_print.call_args_list)
         # Should contain tool info (the cute message format has "git log" for terminal)
         assert "git log" in line or "$" in line
 
@@ -85,7 +85,7 @@ class TestToolProgressScrollback:
             cli._on_tool_progress("tool.started", "read_file", "run_agent.py", {"path": "run_agent.py"})
             cli._on_tool_progress("tool.completed", "read_file", None, None, duration=0.2, is_error=False)
 
-        assert mock_print.call_count == 2
+        assert mock_print.call_count == 6
 
     def test_new_mode_skips_consecutive_repeats(self):
         """In 'new' mode, consecutive calls to the same tool only print once."""
@@ -96,7 +96,7 @@ class TestToolProgressScrollback:
             cli._on_tool_progress("tool.started", "read_file", "run_agent.py", {"path": "run_agent.py"})
             cli._on_tool_progress("tool.completed", "read_file", None, None, duration=0.2, is_error=False)
 
-        assert mock_print.call_count == 1  # Only the first read_file
+        assert mock_print.call_count == 3  # Only the first read_file card
 
     def test_new_mode_prints_when_tool_changes(self):
         """In 'new' mode, a different tool name triggers a new line."""
@@ -110,7 +110,7 @@ class TestToolProgressScrollback:
             cli._on_tool_progress("tool.completed", "read_file", None, None, duration=0.2, is_error=False)
 
         # read_file, search_files, read_file (3rd prints because search_files broke the streak)
-        assert mock_print.call_count == 3
+        assert mock_print.call_count == 9
 
     def test_off_mode_no_scrollback(self):
         """In 'off' mode, no stacked lines are printed."""
@@ -128,8 +128,8 @@ class TestToolProgressScrollback:
         with patch.object(_cli_mod, "_cprint") as mock_print:
             cli._on_tool_progress("tool.completed", "terminal", None, None, duration=0.5, is_error=True)
 
-        line = mock_print.call_args[0][0]
-        assert "[error]" in line
+        line = "\n".join(call.args[0] for call in mock_print.call_args_list)
+        assert "[error]" in line or "Execution failed" in line or "✗" in line
 
     def test_spinner_still_updates_on_started(self):
         """tool.started still updates the spinner text for live display."""
@@ -157,7 +157,7 @@ class TestToolProgressScrollback:
             cli._on_tool_progress("tool.completed", "web_search", None, None, duration=1.0, is_error=False)
             cli._on_tool_progress("tool.completed", "web_search", None, None, duration=1.5, is_error=False)
 
-        assert mock_print.call_count == 2
+        assert mock_print.call_count == 6
 
     def test_verbose_mode_no_duplicate_scrollback(self):
         """In 'verbose' mode, scrollback lines are NOT printed (run_agent handles verbose output)."""

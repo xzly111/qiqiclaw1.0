@@ -82,6 +82,7 @@ class TestExtensionHookDefaults:
             status_bar="status",
             input_rule_top="top-rule",
             image_bar="image-bar",
+            input_status_bar="input-status",
             input_area="input-area",
             input_rule_bot="bottom-rule",
             voice_status_bar="voice-status",
@@ -90,7 +91,7 @@ class TestExtensionHookDefaults:
         # First element is Window(height=0), rest are the named widgets
         assert children[1:] == [
             "sudo", "secret", "approval", "clarify", "spinner",
-            "spacer", "status", "top-rule", "image-bar", "input-area",
+            "spacer", "status", "top-rule", "image-bar", "input-status", "input-area",
             "bottom-rule", "voice-status", "completions-menu",
         ]
 
@@ -111,6 +112,7 @@ class TestExtensionHookSubclass:
             status_bar="status",
             input_rule_top="top-rule",
             image_bar="image-bar",
+            input_status_bar="input-status",
             input_area="input-area",
             input_rule_bot="bottom-rule",
             voice_status_bar="voice-status",

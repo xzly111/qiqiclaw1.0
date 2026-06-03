@@ -3234,6 +3234,7 @@ def validate_requested_model(
                 "message": (
                     f"Note: `{requested}` was not found in the MiniMax catalog."
                     f"{suggestion_text}"
+                    "\n  MiniMax does not expose a /models endpoint."
                     "\n  MiniMax 未公开 /models 端点，因此 QiQi claw 无法验证模型名称。"
                     "\n  如果模型存在于服务器上，它可能仍然有效。"
                 ),

@@ -730,7 +730,8 @@ class TestBlockedTools(unittest.TestCase):
         for tool in ["delegate_task", "clarify", "memory", "send_message", "execute_code"]:
             self.assertIn(tool, DELEGATE_BLOCKED_TOOLS)
 
-    def test_constants(self):
+    @patch("tools.delegate_tool._load_config", return_value={})
+    def test_constants(self, mock_cfg):
         from tools.delegate_tool import (
             _get_max_spawn_depth, _get_orchestrator_enabled,
             _MIN_SPAWN_DEPTH, _MAX_SPAWN_DEPTH_CAP,

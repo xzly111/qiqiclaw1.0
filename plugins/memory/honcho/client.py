@@ -39,7 +39,11 @@ def resolve_active_host() -> str:
       2. Active profile name via profiles system -> ``qiqiclaw.<profile>``
       3. Fallback: ``"qiqiclaw"`` (default profile)
     """
-    explicit = (_legacy_env("HONCHO_HOST", "") or "").strip()
+    explicit = (
+        os.getenv("HERMES_HONCHO_HOST")
+        or _legacy_env("HONCHO_HOST", "")
+        or ""
+    ).strip()
     if explicit:
         return explicit
 

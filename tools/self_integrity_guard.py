@@ -149,10 +149,11 @@ def _user_data_roots() -> tuple[Path, ...]:
     .hermes copy that appears in portable/dev checkouts.
     """
     home = Path.home()
-    bases: list[Path] = [home / ".hermes"]
+    bases: list[Path] = [home / ".qiqiclaw", home / ".hermes"]
     val = os.environ.get("QIQICLAW_HOME", "").strip()
     if val:
         bases.append(Path(val).expanduser())
+    bases.append(PROJECT_ROOT / ".qiqiclaw")
     bases.append(PROJECT_ROOT / ".hermes")
 
     out: list[Path] = []
@@ -165,8 +166,22 @@ def _user_data_roots() -> tuple[Path, ...]:
         if key in seen:
             continue
         seen.add(key)
+        out.append(base)
+    return tuple(out)
+
+
+def _user_data_write_targets() -> tuple[Path, ...]:
+    """Specific user-data paths protected from file-tool writes.
+
+    Command scanning protects the whole qiqiclaw/hermes home from
+    destructive deletes, but write tools must be narrower: this project is
+    commonly installed under ``~/.qiqiclaw/qiqiclaw``, so treating the
+    whole home as a write-protected subtree would block legitimate source
+    and test edits inside the checkout.
+    """
+    out: list[Path] = []
+    for base in _user_data_roots():
         out.extend((
-            base,                   # the whole dir
             base / "config.yaml",
             base / ".env",
             base / "SOUL.md",
@@ -258,7 +273,7 @@ def is_protected_write(path: Path | str) -> tuple[bool, str]:
             return True, "虚拟环境受保护（修改 .venv 会破坏当前运行环境）"
 
     # User data roots
-    for u in _user_data_roots():
+    for u in _user_data_write_targets():
         try:
             if p.resolve() == u.resolve() or _is_under(p, u):
                 return True, f"用户配置受保护：{u.name}"

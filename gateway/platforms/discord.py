@@ -1421,10 +1421,8 @@ class DiscordAdapter(BasePlatformAdapter):
             return SendResult(success=False, error=f"Channel {chat_id} not found")
 
         filename = file_name or os.path.basename(file_path)
-        import sys
-        discord_mod = sys.modules.get("discord", discord)
         with open(file_path, "rb") as fh:
-            file = discord_mod.File(fh, filename=filename)
+            file = discord.File(fh, filename=filename)
             if self._is_forum_parent(channel):
                 return await self._forum_post_file(
                     channel,
@@ -3278,6 +3276,8 @@ class DiscordAdapter(BasePlatformAdapter):
         discord_mod = sys.modules.get("discord", discord)
         forum_cls = getattr(discord_mod, "ForumChannel", None)
         if forum_cls and isinstance(channel, forum_cls):
+            return True
+        if channel.__class__.__name__ == "ForumChannel":
             return True
         channel_type = getattr(channel, "type", None)
         if channel_type is not None:
