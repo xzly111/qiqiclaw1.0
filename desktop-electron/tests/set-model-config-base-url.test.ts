@@ -131,18 +131,16 @@ describe("setModelConfig — base_url substitution", () => {
     expect(content).not.toMatch(/^\s+base_url:/m);
   });
 
-  it("covers every built-in remote provider — the full coverage check", async () => {
-    // If this test starts failing because a built-in remote provider
-    // got added to constants.ts:LOCAL_PRESETS without a corresponding
-    // entry in provider-registry.ts, the right fix is to add the URL —
-    // not to weaken the assertion here.
+  it("covers backend canonical providers with default base URLs", async () => {
     const provider_to_canonical: Record<string, string> = {
+      openrouter: "https://openrouter.ai/api/v1",
+      lmstudio: "http://127.0.0.1:1234/v1",
+      anthropic: "https://api.anthropic.com",
+      "openai-codex": "https://chatgpt.com/backend-api/codex",
+      gemini: "https://generativelanguage.googleapis.com/v1beta",
       deepseek: "https://api.deepseek.com/v1",
-      groq: "https://api.groq.com/openai/v1",
-      mistral: "https://api.mistral.ai/v1",
-      together: "https://api.together.xyz/v1",
-      fireworks: "https://api.fireworks.ai/inference/v1",
-      cerebras: "https://api.cerebras.ai/v1",
+      alibaba: "https://dashscope-intl.aliyuncs.com/compatible-mode/v1",
+      "ai-gateway": "https://ai-gateway.vercel.sh/v1",
     };
 
     for (const [provider, expected] of Object.entries(provider_to_canonical)) {

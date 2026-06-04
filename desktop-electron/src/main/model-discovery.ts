@@ -37,11 +37,14 @@ import { PROVIDER_BASE_URLS } from "./provider-registry";
 const NON_DISCOVERABLE_PROVIDERS = new Set<string>([
   "auto",
   "custom",
-  "google",
   "xai",
-  "qwen",
   "minimax",
   "kimi-coding",
+  "kimi-coding-cn",
+  "stepfun",
+  "copilot-acp",
+  "bedrock",
+  "azure-foundry",
 ]);
 
 /** OAuth/subscription providers — no static-key `/v1/models` endpoint.
@@ -51,6 +54,7 @@ const NON_DISCOVERABLE_PROVIDERS = new Set<string>([
  *  sign-in surface (issue #367). */
 const OAUTH_DISCOVERY_PROVIDERS = new Set<string>([
   "openai-codex",
+  "codex-cli",
   "qwen-oauth",
   "google-gemini-cli",
   "minimax-oauth",
@@ -402,11 +406,13 @@ export async function discoverProviderModels(
   profile: string | undefined,
 ): Promise<DiscoverModelsResult> {
   const lowerProvider = (provider || "").trim().toLowerCase();
+  const backendProvider =
+    lowerProvider === "codex-cli" ? "openai-codex" : lowerProvider;
 
   // OAuth/subscription providers don't have a static-key /v1/models
   // endpoint — route them through hermes-agent's provider_model_ids.
   if (OAUTH_DISCOVERY_PROVIDERS.has(lowerProvider)) {
-    const hit = fromCache(lowerProvider, "");
+    const hit = fromCache(backendProvider, "");
     if (hit) {
       // Re-attach free flags from cache. Pricing is fetched fresh on
       // the next non-cache hit; meanwhile the renderer keeps the
@@ -415,16 +421,16 @@ export async function discoverProviderModels(
         models: hit,
         status: "ok",
         cached: true,
-        freeModels: _freeCache.get(lowerProvider) || [],
+        freeModels: _freeCache.get(backendProvider) || [],
       };
     }
-    const models = await discoverOAuthModels(lowerProvider);
-    setCache(lowerProvider, "", models);
+    const models = await discoverOAuthModels(backendProvider);
+    setCache(backendProvider, "", models);
     // Nous Portal exposes pricing in its catalog — enrich with the
     // subset of models that are free, so the renderer can badge them.
     // Other OAuth providers have no equivalent yet.
     let freeModels: string[] = [];
-    if (lowerProvider === "nous") {
+    if (backendProvider === "nous") {
       const allFree = await fetchNousFreeModelIds(profile);
       // Keep only the free IDs that are actually in the curated list
       // we're surfacing — avoids confusing the user with names that
@@ -432,35 +438,35 @@ export async function discoverProviderModels(
       // some free ones, fall back to the full live list.
       const inCurated = allFree.filter((id) => models.includes(id));
       freeModels = inCurated.length > 0 ? inCurated : allFree;
-      _freeCache.set(lowerProvider, freeModels);
+      _freeCache.set(backendProvider, freeModels);
     }
     return { models, status: "ok", cached: false, freeModels };
   }
 
-  if (!lowerProvider || NON_DISCOVERABLE_PROVIDERS.has(lowerProvider)) {
+  if (!backendProvider || NON_DISCOVERABLE_PROVIDERS.has(backendProvider)) {
     // For "custom", caller must pass baseUrl explicitly — fall through
     // and the canonicalBaseUrl() check below will redirect to that path.
-    if (lowerProvider !== "custom") {
+    if (backendProvider !== "custom") {
       return { models: [], status: "unsupported", cached: false };
     }
   }
 
   const explicitBase = (baseUrlOverride || "").trim().replace(/\/+$/, "");
-  const baseUrl = explicitBase || canonicalBaseUrl(lowerProvider) || "";
+  const baseUrl = explicitBase || canonicalBaseUrl(backendProvider) || "";
   if (!baseUrl) return { models: [], status: "unknown-host", cached: false };
 
-  const cached = fromCache(lowerProvider, baseUrl);
+  const cached = fromCache(backendProvider, baseUrl);
   if (cached) return { models: cached, status: "ok", cached: true };
 
   const apiKey =
     (apiKeyOverride || "").trim() ||
-    envApiKeyFor(lowerProvider, baseUrl, profile);
+    envApiKeyFor(backendProvider, baseUrl, profile);
   if (!apiKey) return { models: [], status: "no-key", cached: false };
 
   const url = buildUrl(baseUrl);
-  const headers = authHeaders(lowerProvider, apiKey);
+  const headers = authHeaders(backendProvider, apiKey);
   const models = await fetchModelsHttp(url, headers, 10_000);
-  setCache(lowerProvider, baseUrl, models);
+  setCache(backendProvider, baseUrl, models);
   return { models, status: "ok", cached: false };
 }
 

@@ -1,3 +1,4 @@
+import { readFileSync } from "fs";
 import { describe, it, expect } from "vitest";
 import {
   PROVIDERS,
@@ -18,21 +19,20 @@ describe("PROVIDERS", () => {
     });
   });
 
-  it("includes supported model providers", () => {
+  it("matches backend canonical providers", () => {
+    const backend = readFileSync(
+      "/home/szd/.qiqiclaw/qiqiclaw/qiqiclaw_cli/models.py",
+      "utf-8",
+    );
+    const canonical = [...backend.matchAll(/ProviderEntry\("([^"]+)"/g)].map(
+      (m) => m[1],
+    );
     const values = PROVIDERS.options.map((o) => o.value);
-    expect(values).toContain("openrouter");
-    expect(values).toContain("anthropic");
-    expect(values).toContain("openai");
-    expect(values).toContain("openai-codex");
-    expect(values).toContain("google");
-    expect(values).toContain("xai");
-    expect(values).toContain("nous");
-    expect(values).toContain("qwen");
-    expect(values).toContain("minimax");
-    expect(values).toContain("custom");
-    expect(values).toContain("qwen-oauth");
-    expect(values).toContain("google-gemini-cli");
-    expect(values).toContain("minimax-oauth");
+    expect(values).toEqual(["auto", ...canonical, "custom"]);
+    expect(values).not.toContain("openai");
+    expect(values).not.toContain("google");
+    expect(values).not.toContain("qwen");
+    expect(values).not.toContain("groq");
   });
 
   it("has labels for every non-auto provider option", () => {
@@ -188,8 +188,8 @@ describe("SETTINGS_SECTIONS", () => {
   it("includes existing keys (backward compat)", () => {
     const allKeys = SETTINGS_SECTIONS.flatMap((s) => s.items.map((i) => i.key));
     expect(allKeys).toContain("OPENROUTER_API_KEY");
-    expect(allKeys).toContain("OPENAI_API_KEY");
     expect(allKeys).toContain("ANTHROPIC_API_KEY");
+    expect(allKeys).toContain("DASHSCOPE_API_KEY");
     expect(allKeys).toContain("HF_TOKEN");
     expect(allKeys).toContain("EXA_API_KEY");
     expect(allKeys).toContain("FAL_KEY");

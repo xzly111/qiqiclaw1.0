@@ -287,7 +287,7 @@ describe("setModelConfig — scoped to model: block", () => {
     expect(mc).toEqual({
       provider: "gemini",
       model: "gemini-2.5-flash",
-      baseUrl: "",
+      baseUrl: "https://generativelanguage.googleapis.com/v1beta",
     });
   });
 

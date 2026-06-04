@@ -8,23 +8,44 @@
  * `setModelConfig` to write the right `base_url:` when the user picks a
  * built-in provider entry that doesn't carry a baseUrl of its own.
  *
- * Only providers whose `/v1/chat/completions` endpoint we trust are
- * listed; anything else (`custom`, `auto`, OAuth-only providers,
- * user-defined entries) falls back to caller-supplied baseUrl.
+ * Values mirror qiqiclaw_cli/auth.py::PROVIDER_REGISTRY. Providers with
+ * non-HTTP transports keep their canonical scheme so config.yaml matches
+ * the backend selector.
  */
 export const PROVIDER_BASE_URLS: Record<string, string> = {
-  openai: "https://api.openai.com/v1",
+  nous: "https://inference-api.nousresearch.com/v1",
   openrouter: "https://openrouter.ai/api/v1",
-  deepseek: "https://api.deepseek.com/v1",
-  groq: "https://api.groq.com/openai/v1",
-  mistral: "https://api.mistral.ai/v1",
-  together: "https://api.together.xyz/v1",
-  fireworks: "https://api.fireworks.ai/inference/v1",
-  cerebras: "https://api.cerebras.ai/v1",
-  perplexity: "https://api.perplexity.ai",
+  lmstudio: "http://127.0.0.1:1234/v1",
+  anthropic: "https://api.anthropic.com",
+  "openai-codex": "https://chatgpt.com/backend-api/codex",
+  "codex-cli": "https://chatgpt.com/backend-api/codex",
+  xiaomi: "https://api.xiaomimimo.com/v1",
+  "tencent-tokenhub": "https://tokenhub.tencentmaas.com/v1",
+  nvidia: "https://integrate.api.nvidia.com/v1",
+  "qwen-oauth": "https://portal.qwen.ai/v1",
+  copilot: "https://api.githubcopilot.com",
+  "copilot-acp": "acp://copilot",
   huggingface: "https://router.huggingface.co/v1",
+  gemini: "https://generativelanguage.googleapis.com/v1beta",
+  "google-gemini-cli": "cloudcode-pa://google",
+  deepseek: "https://api.deepseek.com/v1",
+  xai: "https://api.x.ai/v1",
   zai: "https://api.z.ai/api/paas/v4",
-  anthropic: "https://api.anthropic.com/v1",
+  "kimi-coding": "https://api.moonshot.ai/v1",
+  "kimi-coding-cn": "https://api.moonshot.cn/v1",
+  stepfun: "https://api.stepfun.ai/step_plan/v1",
+  minimax: "https://api.minimax.io/anthropic",
+  "minimax-oauth": "https://api.minimax.io/anthropic",
+  "minimax-cn": "https://api.minimaxi.com/anthropic",
+  alibaba: "https://dashscope-intl.aliyuncs.com/compatible-mode/v1",
+  "ollama-cloud": "https://ollama.com/v1",
+  arcee: "https://api.arcee.ai/api/v1",
+  gmi: "https://api.gmi-serving.com/v1",
+  kilocode: "https://api.kilo.ai/api/gateway",
+  "opencode-zen": "https://opencode.ai/zen/v1",
+  "opencode-go": "https://opencode.ai/zen/go/v1",
+  bedrock: "https://bedrock-runtime.us-east-1.amazonaws.com",
+  "ai-gateway": "https://ai-gateway.vercel.sh/v1",
 };
 
 /**
@@ -35,4 +56,10 @@ export const PROVIDER_BASE_URLS: Record<string, string> = {
 export function canonicalProviderBaseUrl(provider: string): string | null {
   const direct = PROVIDER_BASE_URLS[provider.toLowerCase()];
   return direct ?? null;
+}
+
+export function canonicalBackendProviderId(provider: string): string {
+  const clean = provider.trim().toLowerCase();
+  if (clean === "codex-cli") return "openai-codex";
+  return clean;
 }

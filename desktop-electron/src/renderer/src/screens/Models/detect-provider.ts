@@ -13,12 +13,12 @@ export function detectProviderFromUrl(rawUrl: string): string | null {
   // Hosted providers — match by hostname.
   if (/(^|\/\/)openrouter\.ai(\/|:|$)/.test(url)) return "openrouter";
   if (/(^|\/\/)api\.anthropic\.com(\/|:|$)/.test(url)) return "anthropic";
-  if (/(^|\/\/)api\.openai\.com(\/|:|$)/.test(url)) return "openai";
+  if (/(^|\/\/)api\.openai\.com(\/|:|$)/.test(url)) return "custom";
   if (/(^|\/\/)generativelanguage\.googleapis\.com(\/|:|$)/.test(url))
-    return "google";
+    return "gemini";
   if (/(^|\/\/)api\.x\.ai(\/|:|$)/.test(url)) return "xai";
   if (/nousresearch\.com/.test(url)) return "nous";
-  if (/dashscope(-intl)?\.aliyuncs\.com/.test(url)) return "qwen";
+  if (/dashscope(-intl)?\.aliyuncs\.com/.test(url)) return "alibaba";
   if (/api\.minimax(i)?\.(chat|com)/.test(url)) return "minimax";
 
   // Anything pointing at a private or loopback address is almost always a

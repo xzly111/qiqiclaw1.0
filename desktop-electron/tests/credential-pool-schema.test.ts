@@ -87,8 +87,10 @@ describe("addCredentialPoolEntry", () => {
 
   it("populates base_url for known providers", async () => {
     const { addCredentialPoolEntry } = await freshConfig(TEST_DIR);
-    const entries = addCredentialPoolEntry("openai", "sk-test", "OpenAI");
-    expect(entries[0].base_url).toBe("https://api.openai.com/v1");
+    const entries = addCredentialPoolEntry("gemini", "sk-test", "Gemini");
+    expect(entries[0].base_url).toBe(
+      "https://generativelanguage.googleapis.com/v1beta",
+    );
   });
 
   it("leaves base_url empty for unknown providers", async () => {

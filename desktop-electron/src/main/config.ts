@@ -10,7 +10,10 @@ import {
   safeWriteFile,
 } from "./utils";
 import { getYamlPath } from "./yaml-path";
-import { canonicalProviderBaseUrl } from "./provider-registry";
+import {
+  canonicalBackendProviderId,
+  canonicalProviderBaseUrl,
+} from "./provider-registry";
 
 // ── Connection Config (local / remote / ssh) ─────────────
 
@@ -716,6 +719,7 @@ export function setModelConfig(
 ): void {
   invalidateCache(`mc:${profile || "default"}`);
   const { configFile } = profilePaths(profile);
+  const backendProvider = canonicalBackendProviderId(provider);
 
   // Bootstrap an empty config.yaml when it's missing — previously this
   // function early-returned, so users on a custom QIQICLAW_HOME where the
@@ -727,7 +731,7 @@ export function setModelConfig(
   // from an empty starting string.
   let content = existsSync(configFile) ? readFileSync(configFile, "utf-8") : "";
 
-  content = upsertBlockChild(content, "model", "provider", provider);
+  content = upsertBlockChild(content, "model", "provider", backendProvider);
   content = upsertBlockChild(content, "model", "default", model);
 
   // Pick the effective base_url to write.  Precedence:
@@ -746,7 +750,8 @@ export function setModelConfig(
   // host while still sending the new provider's key, producing a 401
   // from OpenAI carrying e.g. a DeepSeek key. See issue analysis in
   // PR description.
-  const effectiveBaseUrl = baseUrl || canonicalProviderBaseUrl(provider) || "";
+  const effectiveBaseUrl =
+    baseUrl || canonicalProviderBaseUrl(backendProvider) || "";
   if (effectiveBaseUrl) {
     content = upsertBlockChild(content, "model", "base_url", effectiveBaseUrl);
   }
@@ -756,7 +761,7 @@ export function setModelConfig(
   // `auxiliary.*` subsections each carry their own `api_key:` line and must
   // not be touched.
   const autoApiKey = pickAutoApiKeyForCustomProvider(
-    provider,
+    backendProvider,
     baseUrl,
     profile,
   );

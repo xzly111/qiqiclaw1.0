@@ -179,15 +179,6 @@ const OPENAI_COMPAT_PROVIDERS = new Set([
   "ollama",
   "vllm",
   "llamacpp",
-  // Built-in remote OpenAI-compatible providers (must stay in sync
-  // with the `id` field of remote-group entries in renderer
-  // `LOCAL_PRESETS`).
-  "groq",
-  "deepseek",
-  "together",
-  "fireworks",
-  "cerebras",
-  "mistral",
 ]);
 
 // Map base-URL patterns to the API key env var they need
@@ -865,32 +856,48 @@ function sendMessageViaCli(
     "OPENROUTER_API_KEY",
     "OPENAI_API_KEY",
     "ANTHROPIC_API_KEY",
-    "GROQ_API_KEY",
+    "ANTHROPIC_TOKEN",
+    "CLAUDE_CODE_OAUTH_TOKEN",
+    "LM_API_KEY",
+    "XIAOMI_API_KEY",
+    "TOKENHUB_API_KEY",
+    "NVIDIA_API_KEY",
+    "COPILOT_GITHUB_TOKEN",
+    "GH_TOKEN",
+    "GITHUB_TOKEN",
+    "HF_TOKEN",
+    "GOOGLE_API_KEY",
+    "GEMINI_API_KEY",
     "DEEPSEEK_API_KEY",
-    "TOGETHER_API_KEY",
-    "FIREWORKS_API_KEY",
-    "CEREBRAS_API_KEY",
-    "MISTRAL_API_KEY",
-    "PERPLEXITY_API_KEY",
+    "XAI_API_KEY",
     "GLM_API_KEY",
+    "ZAI_API_KEY",
+    "Z_AI_API_KEY",
     "KIMI_API_KEY",
+    "KIMI_CODING_API_KEY",
+    "KIMI_CN_API_KEY",
+    "STEPFUN_API_KEY",
     "MINIMAX_API_KEY",
     "MINIMAX_CN_API_KEY",
-    "HF_TOKEN",
+    "DASHSCOPE_API_KEY",
+    "OLLAMA_API_KEY",
+    "ARCEEAI_API_KEY",
+    "GMI_API_KEY",
+    "KILOCODE_API_KEY",
+    "OPENCODE_ZEN_API_KEY",
+    "OPENCODE_GO_API_KEY",
+    "AZURE_FOUNDRY_API_KEY",
+    "AZURE_FOUNDRY_BASE_URL",
+    "AI_GATEWAY_API_KEY",
     "EXA_API_KEY",
     "PARALLEL_API_KEY",
     "TAVILY_API_KEY",
     "FIRECRAWL_API_KEY",
-    "FIRECRAWL_API_URL",
     "FAL_KEY",
-    "GITHUB_TOKEN",
+    "HONCHO_API_KEY",
     "BROWSERBASE_API_KEY",
     "BROWSERBASE_PROJECT_ID",
-    "BROWSER_USE_API_KEY",
-    "FIRECRAWL_BROWSER_TTL",
-    "CAMOFOX_URL",
     "VOICE_TOOLS_OPENAI_KEY",
-    "ELEVENLABS_API_KEY",
     "TINKER_API_KEY",
     "WANDB_API_KEY",
   ];
@@ -1476,22 +1483,6 @@ export function restartGateway(profile?: string): void {
 }
 
 export function restartInstalledGateway(profile?: string): Promise<boolean> {
-  return runGatewayLifecycleCommand("restart", profile, 45000);
-}
-
-export function startInstalledGateway(profile?: string): Promise<boolean> {
-  return runGatewayLifecycleCommand("start", profile, 45000);
-}
-
-export function stopInstalledGateway(profile?: string): Promise<boolean> {
-  return runGatewayLifecycleCommand("stop", profile, 30000);
-}
-
-function runGatewayLifecycleCommand(
-  action: "start" | "stop" | "restart",
-  profile?: string,
-  timeout = 45000,
-): Promise<boolean> {
   if (isRemoteMode()) return Promise.resolve(false);
   if (!existsSync(QIQICLAW_PYTHON) || !existsSync(QIQICLAW_REPO)) {
     return Promise.resolve(false);
@@ -1501,7 +1492,7 @@ function runGatewayLifecycleCommand(
   if (profile && profile !== "default") {
     args.push("-p", profile);
   }
-  args.push("gateway", action);
+  args.push("gateway", "restart");
 
   return new Promise((resolve) => {
     execFile(
@@ -1510,13 +1501,13 @@ function runGatewayLifecycleCommand(
       {
         cwd: QIQICLAW_REPO,
         env: buildQiqiclawEnv({ TERM: "dumb" }),
-        timeout,
+        timeout: 45000,
         ...HIDDEN_SUBPROCESS_OPTIONS,
       },
       (error, stdout, stderr) => {
         if (error) {
           console.error(
-            `[gateway] CLI ${action} failed:`,
+            "[gateway] CLI restart failed:",
             stripAnsi(stderr || stdout || error.message).slice(0, 500),
           );
           resolve(false);

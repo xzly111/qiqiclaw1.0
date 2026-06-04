@@ -1,4 +1,4 @@
-import { spawn, type ChildProcess } from "child_process";
+import { execFile, spawn, type ChildProcess } from "child_process";
 import {
   QIQICLAW_PYTHON,
   QIQICLAW_REPO,
@@ -38,6 +38,65 @@ export function isOAuthLoginProvider(
 export interface OAuthLoginResult {
   success: boolean;
   error?: string;
+}
+
+export interface ProviderAuthStatus {
+  logged_in: boolean;
+  provider?: string;
+  auth_store?: string;
+  source?: string;
+  error?: string;
+  error_code?: string;
+}
+
+const AUTH_STATUS_SNIPPET =
+  "import json,sys; from qiqiclaw_cli.auth import get_provider_auth_status; " +
+  "s=get_provider_auth_status(sys.argv[1]); " +
+  "s.pop('api_key', None); s.pop('access_token', None); s.pop('refresh_token', None); " +
+  "print(json.dumps(s))";
+
+export function getProviderAuthStatus(
+  provider: string,
+): Promise<ProviderAuthStatus> {
+  return new Promise((resolve) => {
+    execFile(
+      QIQICLAW_PYTHON,
+      ["-c", AUTH_STATUS_SNIPPET, provider],
+      {
+        cwd: QIQICLAW_REPO,
+        env: buildQiqiclawEnv({ TERM: "dumb" }),
+        timeout: 15_000,
+        windowsHide: true,
+      },
+      (err, stdout) => {
+        if (err) {
+          resolve({
+            logged_in: false,
+            provider,
+            error: err.message,
+          });
+          return;
+        }
+        try {
+          const parsed = JSON.parse(String(stdout).trim());
+          resolve({
+            logged_in: !!parsed.logged_in,
+            provider: parsed.provider || provider,
+            auth_store: parsed.auth_store,
+            source: parsed.source,
+            error: parsed.error,
+            error_code: parsed.error_code,
+          });
+        } catch (parseErr) {
+          resolve({
+            logged_in: false,
+            provider,
+            error: (parseErr as Error).message,
+          });
+        }
+      },
+    );
+  });
 }
 
 /**
@@ -113,9 +172,15 @@ export function runQiqiclawAuthLogin(
       proc = spawn(QIQICLAW_PYTHON, qiqiclawCliArgs(subArgs), {
         cwd: QIQICLAW_REPO,
         env: buildQiqiclawEnv({ TERM: "dumb" }),
-        stdio: ["ignore", "pipe", "pipe"],
+        stdio: ["pipe", "pipe", "pipe"],
         ...HIDDEN_SUBPROCESS_OPTIONS,
       });
+      if (provider === "openai-codex") {
+        proc.stdin?.write("y\n");
+        proc.stdin?.end();
+      } else {
+        proc.stdin?.end();
+      }
     } catch (err) {
       resolve({ success: false, error: (err as Error).message });
       return;

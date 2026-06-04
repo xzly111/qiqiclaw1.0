@@ -105,7 +105,7 @@ describe("model-discovery", () => {
     // openai-codex / qwen-oauth / nous are no longer here — OAuth
     // providers (including `nous` as of #367) are discovered via
     // hermes-agent's provider_model_ids instead.
-    for (const provider of ["google", "xai"]) {
+    for (const provider of ["xai", "kimi-coding"]) {
       const result = await discoverProviderModels(
         provider,
         undefined,

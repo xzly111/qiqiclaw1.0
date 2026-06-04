@@ -89,11 +89,7 @@ describe("New APIs from v0.8/v0.9 features", () => {
   });
 
   it("has memory provider discovery API", () => {
-    expect(preloadMethods).toContain("memoryStatus");
-    expect(preloadMethods).toContain("setMemoryProvider");
     expect(preloadMethods).toContain("discoverMemoryProviders");
-    expect(typeMethods).toContain("memoryStatus");
-    expect(typeMethods).toContain("setMemoryProvider");
     expect(typeMethods).toContain("discoverMemoryProviders");
   });
 });
@@ -132,8 +128,6 @@ describe("Legacy APIs preserved (backward compat)", () => {
     "startGateway",
     "stopGateway",
     "gatewayStatus",
-    "gatewaySetupSchema",
-    "gatewaySetupStatus",
     "getPlatformEnabled",
     "setPlatformEnabled",
     // Sessions
@@ -150,8 +144,6 @@ describe("Legacy APIs preserved (backward compat)", () => {
     "updateMemoryEntry",
     "removeMemoryEntry",
     "writeUserProfile",
-    "memoryStatus",
-    "setMemoryProvider",
     // Soul
     "readSoul",
     "writeSoul",

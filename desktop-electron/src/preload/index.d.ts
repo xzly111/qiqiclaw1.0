@@ -28,86 +28,6 @@ interface InstallProgress {
   log: string;
 }
 
-interface GatewaySetupField {
-  name: string;
-  prompt: string;
-  password: boolean;
-  help: string;
-  is_allowlist: boolean;
-}
-
-interface GatewaySetupPlatform {
-  key: string;
-  label: string;
-  emoji: string;
-  token_var: string;
-  status: string;
-  setup_instructions: string[];
-  vars: GatewaySetupField[];
-  has_interactive_setup: boolean;
-  install_hint: string;
-  source: string;
-}
-
-interface GatewaySetupSchema {
-  version: number;
-  home: string;
-  platforms: GatewaySetupPlatform[];
-}
-
-interface GatewaySetupStatus extends GatewaySetupSchema {
-  service_installed: boolean;
-  service_running: boolean;
-  gateway_pids: number[];
-  running: boolean;
-  supports_systemd: boolean;
-  supports_launchd: boolean;
-  runtime_health: string[];
-  api_server: {
-    enabled: boolean;
-    has_key: boolean;
-    host: string;
-    port: number;
-  };
-}
-
-interface MemoryProviderField {
-  key: string;
-  description: string;
-  secret: boolean;
-  env_var: string;
-  url: string;
-  choices: string[];
-  default: unknown;
-  when: Record<string, unknown> | null;
-}
-
-interface MemoryProviderStatus {
-  name: string;
-  setup_hint: string;
-  available: boolean;
-  fields: MemoryProviderField[];
-  has_post_setup: boolean;
-}
-
-interface MemoryStatus {
-  version: number;
-  home: string;
-  memory: {
-    memory_enabled: boolean;
-    user_profile_enabled: boolean;
-    memory_char_limit: number;
-    user_char_limit: number;
-  };
-  active_provider: string;
-  active_provider_known: boolean;
-  providers: MemoryProviderStatus[];
-  builtin_files: {
-    memory: number;
-    user: number;
-  };
-}
-
 /**
  * Shape of a credential-pool entry as the upstream engine expects
  * (issue #367). Old entries written by the renderer with just
@@ -246,6 +166,14 @@ interface QiQiClawAPI {
     profile?: string,
   ) => Promise<{ success: boolean; error?: string }>;
   cancelOAuthLogin: () => Promise<boolean>;
+  providerAuthStatus: (provider: string) => Promise<{
+    logged_in: boolean;
+    provider?: string;
+    auth_store?: string;
+    source?: string;
+    error?: string;
+    error_code?: string;
+  }>;
   onOAuthLoginProgress: (callback: (chunk: string) => void) => () => void;
 
   getLocale: () => Promise<AppLocale>;
@@ -378,8 +306,6 @@ interface QiQiClawAPI {
   startGateway: () => Promise<boolean>;
   stopGateway: () => Promise<boolean>;
   gatewayStatus: () => Promise<boolean>;
-  gatewaySetupSchema: (profile?: string) => Promise<GatewaySetupSchema>;
-  gatewaySetupStatus: (profile?: string) => Promise<GatewaySetupStatus>;
 
   // Platform toggles
   getPlatformEnabled: (profile?: string) => Promise<Record<string, boolean>>;
@@ -842,11 +768,6 @@ interface QiQiClawAPI {
   runHermesDump: () => Promise<string>;
 
   // Memory providers
-  memoryStatus: (profile?: string) => Promise<MemoryStatus>;
-  setMemoryProvider: (
-    provider: string,
-    profile?: string,
-  ) => Promise<{ success: boolean; active_provider: string }>;
   discoverMemoryProviders: (profile?: string) => Promise<
     Array<{
       name: string;

@@ -7,7 +7,7 @@ import { MemoryTabs } from "./MemoryTabs";
 import { MemoryEntries } from "./MemoryEntries";
 import { MemoryProfile } from "./MemoryProfile";
 import { MemoryProviders } from "./MemoryProviders";
-import type { MemoryData, MemoryProviderInfo, MemoryStatus, MemoryTab } from "./types";
+import type { MemoryData, MemoryProviderInfo, MemoryTab } from "./types";
 
 function Memory({ profile }: { profile?: string }): React.JSX.Element {
   const { t } = useI18n();
@@ -19,24 +19,14 @@ function Memory({ profile }: { profile?: string }): React.JSX.Element {
   const [providers, setProviders] = useState<MemoryProviderInfo[]>([]);
 
   const loadData = useCallback(async () => {
-    const [d, status] = await Promise.all([
+    const [d, provider, provs] = await Promise.all([
       window.qiqiclawAPI.readMemory(profile),
-      window.qiqiclawAPI.memoryStatus(profile),
+      window.qiqiclawAPI.getConfig("memory.provider", profile),
+      window.qiqiclawAPI.discoverMemoryProviders(profile),
     ]);
-    const memoryStatus = status as MemoryStatus;
     setData(d as MemoryData);
-    setMemoryProvider(memoryStatus.active_provider || null);
-    setProviders(
-      memoryStatus.providers.map((p) => ({
-        name: p.name,
-        description: `memory.providers.${p.name}`,
-        installed: true,
-        active: p.name === memoryStatus.active_provider,
-        envVars: p.fields.map((field) => field.env_var).filter(Boolean),
-        available: p.available,
-        setupHint: p.setup_hint,
-      })),
-    );
+    setMemoryProvider(provider);
+    setProviders(provs);
     setLoading(false);
   }, [profile]);
 

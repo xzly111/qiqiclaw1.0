@@ -110,6 +110,16 @@ const qiqiclawAPI = {
     ipcRenderer.invoke("oauth-login", provider, profile),
   cancelOAuthLogin: (): Promise<boolean> =>
     ipcRenderer.invoke("oauth-login-cancel"),
+  providerAuthStatus: (
+    provider: string,
+  ): Promise<{
+    logged_in: boolean;
+    provider?: string;
+    auth_store?: string;
+    source?: string;
+    error?: string;
+    error_code?: string;
+  }> => ipcRenderer.invoke("provider-auth-status", provider),
   onOAuthLoginProgress: (callback: (chunk: string) => void): (() => void) => {
     const handler = (_event: Electron.IpcRendererEvent, chunk: unknown): void =>
       callback(String(chunk));
@@ -405,10 +415,6 @@ const qiqiclawAPI = {
   startGateway: (): Promise<boolean> => ipcRenderer.invoke("start-gateway"),
   stopGateway: (): Promise<boolean> => ipcRenderer.invoke("stop-gateway"),
   gatewayStatus: (): Promise<boolean> => ipcRenderer.invoke("gateway-status"),
-  gatewaySetupSchema: (profile?: string) =>
-    ipcRenderer.invoke("gateway-setup-schema", profile),
-  gatewaySetupStatus: (profile?: string) =>
-    ipcRenderer.invoke("gateway-setup-status", profile),
 
   // Platform toggles
   getPlatformEnabled: (profile?: string): Promise<Record<string, boolean>> =>
@@ -949,10 +955,6 @@ const qiqiclawAPI = {
   runHermesDump: (): Promise<string> => ipcRenderer.invoke("run-hermes-dump"),
 
   // Memory providers
-  memoryStatus: (profile?: string) =>
-    ipcRenderer.invoke("memory-status", profile),
-  setMemoryProvider: (provider: string, profile?: string) =>
-    ipcRenderer.invoke("set-memory-provider", provider, profile),
   discoverMemoryProviders: (
     profile?: string,
   ): Promise<

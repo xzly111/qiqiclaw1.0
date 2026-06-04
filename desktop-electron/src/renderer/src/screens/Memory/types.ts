@@ -28,28 +28,6 @@ export interface MemoryProviderInfo {
   installed: boolean;
   active: boolean;
   envVars: string[];
-  available?: boolean;
-  setupHint?: string;
-}
-
-export interface MemoryStatus {
-  active_provider: string;
-  providers: Array<{
-    name: string;
-    setup_hint: string;
-    available: boolean;
-    fields: Array<{
-      key: string;
-      description: string;
-      secret: boolean;
-      env_var: string;
-      url: string;
-      choices: string[];
-      default: unknown;
-      when: Record<string, unknown> | null;
-    }>;
-    has_post_setup: boolean;
-  }>;
 }
 
 export type MemoryTab = "entries" | "profile" | "providers" | "soul";

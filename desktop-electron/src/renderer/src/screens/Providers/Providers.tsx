@@ -1,8 +1,13 @@
 import { useState, useEffect, useRef, useCallback } from "react";
-import { SETTINGS_SECTIONS, PROVIDERS } from "../../constants";
+import {
+  SETTINGS_SECTIONS,
+  PROVIDERS,
+  CREDENTIAL_POOL_PROVIDERS,
+} from "../../constants";
 import { useI18n } from "../../components/useI18n";
 import BrandLogo from "../../components/common/BrandLogo";
 import { useDiscoveredModels } from "../../hooks/useDiscoveredModels";
+import OAuthLoginModal from "../../components/OAuthLoginModal";
 
 // Local mirror of the ambient `CredentialPoolEntry` from
 // src/preload/index.d.ts — the renderer's tsconfig sometimes doesn't
@@ -20,6 +25,14 @@ interface CredentialPoolEntry {
   request_count?: number;
   key?: string;
 }
+
+const AUTH_REQUIRED_PROVIDERS: Record<string, string> = {
+  nous: "Nous Portal",
+  "openai-codex": "OpenAI Codex / Codex CLI",
+  "qwen-oauth": "Qwen OAuth",
+  "google-gemini-cli": "Google Gemini CLI OAuth",
+  "minimax-oauth": "MiniMax OAuth",
+};
 
 function Providers({
   profile,
@@ -40,6 +53,11 @@ function Providers({
   const [modelName, setModelName] = useState("");
   const [modelBaseUrl, setModelBaseUrl] = useState("");
   const [modelSaved, setModelSaved] = useState(false);
+  const [modelSaveError, setModelSaveError] = useState("");
+  const [authModal, setAuthModal] = useState<{
+    provider: string;
+    label: string;
+  } | null>(null);
   const modelLoaded = useRef(false);
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -109,15 +127,20 @@ function Providers({
   // typing in the Model field still feels responsive.
   const saveModelConfig = useCallback(async () => {
     if (!modelLoaded.current) return;
-    await window.qiqiclawAPI.setModelConfig(
-      modelProvider,
-      modelName,
-      modelBaseUrl,
-      profile,
-    );
-    setModelSaved(true);
-    setTimeout(() => setModelSaved(false), 2000);
-  }, [modelProvider, modelName, modelBaseUrl, profile]);
+    setModelSaveError("");
+    try {
+      await window.qiqiclawAPI.setModelConfig(
+        modelProvider,
+        modelName,
+        modelBaseUrl,
+        profile,
+      );
+      setModelSaved(true);
+      setTimeout(() => setModelSaved(false), 2000);
+    } catch (err) {
+      setModelSaveError((err as Error)?.message || t("setup.saveFailed"));
+    }
+  }, [modelProvider, modelName, modelBaseUrl, profile, t]);
 
   useEffect(() => {
     if (!modelLoaded.current) return;
@@ -245,6 +268,47 @@ function Providers({
     });
   }
 
+  async function applyModelProvider(nextProvider: string): Promise<void> {
+    setModelSaveError("");
+    setModelProvider(nextProvider);
+    if (nextProvider === "custom") {
+      if (!modelBaseUrl) {
+        setModelBaseUrl("http://localhost:1234/v1");
+      }
+    } else {
+      setModelBaseUrl("");
+    }
+  }
+
+  async function handleProviderChange(nextProvider: string): Promise<void> {
+    const authLabel = AUTH_REQUIRED_PROVIDERS[nextProvider];
+    if (authLabel) {
+      const status = await window.qiqiclawAPI.providerAuthStatus(nextProvider);
+      if (!status.logged_in) {
+        setAuthModal({ provider: nextProvider, label: authLabel });
+        return;
+      }
+    }
+    await applyModelProvider(nextProvider);
+  }
+
+  async function handleAuthModalClose(): Promise<void> {
+    const completed = authModal;
+    setAuthModal(null);
+    if (!completed) return;
+    const status = await window.qiqiclawAPI.providerAuthStatus(
+      completed.provider,
+    );
+    if (!status.logged_in) {
+      setModelSaveError(
+        status.error ||
+          `${completed.label} is not authenticated. Run qiqiclaw model to configure it.`,
+      );
+      return;
+    }
+    await applyModelProvider(completed.provider);
+  }
+
   const isCustomProvider = modelProvider === "custom";
 
   // Live model discovery: fetch the provider's /v1/models list and feed
@@ -286,20 +350,7 @@ function Providers({
               className="input settings-select"
               value={modelProvider}
               onChange={(e) => {
-                const v = e.target.value;
-                setModelProvider(v);
-                if (v === "custom") {
-                  // Seed a local-LLM placeholder only when the field is empty
-                  // (don't clobber an existing custom URL the user has typed).
-                  if (!modelBaseUrl) {
-                    setModelBaseUrl("http://localhost:1234/v1");
-                  }
-                } else {
-                  // Switching to a named provider — its base_url is hardcoded
-                  // by the gateway, and a stale URL from a prior provider
-                  // would either be ignored (best case) or misroute (worst).
-                  setModelBaseUrl("");
-                }
+                void handleProviderChange(e.target.value);
               }}
             >
               {PROVIDERS.options.map((opt) => (
@@ -314,6 +365,11 @@ function Providers({
               ? t("settings.customProviderHint")
               : t("settings.providerHint")}
           </div>
+          {modelSaveError && (
+            <div className="setup-error" style={{ marginTop: 8 }}>
+              {modelSaveError}
+            </div>
+          )}
         </div>
 
         <div className="settings-field">
@@ -405,13 +461,11 @@ function Providers({
               style={{ width: 140 }}
             >
               <option value="">{t("common.provider")}</option>
-              {PROVIDERS.options
-                .filter((p) => p.value !== "auto")
-                .map((p) => (
-                  <option key={p.value} value={p.value}>
-                    {t(p.label)}
-                  </option>
-                ))}
+              {CREDENTIAL_POOL_PROVIDERS.map((p) => (
+                <option key={p.value} value={p.value}>
+                  {t(p.label)}
+                </option>
+              ))}
             </select>
             <input
               className="input"
@@ -445,9 +499,11 @@ function Providers({
                 <div key={provider} className="settings-pool-group">
                   <div className="settings-pool-provider">
                     <BrandLogo provider={provider} size={16} />
-                    {PROVIDERS.options.find((p) => p.value === provider)
+                    {CREDENTIAL_POOL_PROVIDERS.find((p) => p.value === provider)
                       ? t(
-                          PROVIDERS.options.find((p) => p.value === provider)!
+                          CREDENTIAL_POOL_PROVIDERS.find(
+                            (p) => p.value === provider,
+                          )!
                             .label,
                         )
                       : provider}
@@ -557,6 +613,17 @@ function Providers({
           </div>
         );
       })}
+
+      {authModal && (
+        <OAuthLoginModal
+          provider={authModal.provider}
+          providerLabel={authModal.label}
+          profile={profile}
+          onClose={() => {
+            void handleAuthModalClose();
+          }}
+        />
+      )}
     </div>
   );
 }

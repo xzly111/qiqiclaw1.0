@@ -2,38 +2,10 @@ import { existsSync, readFileSync, statSync } from "fs";
 import { join } from "path";
 import Database from "better-sqlite3";
 import { profileHome, safeWriteFile } from "./utils";
-import { getConfigValue } from "./config";
 
 const ENTRY_DELIMITER = "\n§\n";
 const MEMORY_CHAR_LIMIT = 2200;
 const USER_CHAR_LIMIT = 1375;
-const INVISIBLE_CHARS = [
-  "\u200b",
-  "\u200c",
-  "\u200d",
-  "\u2060",
-  "\ufeff",
-  "\u202a",
-  "\u202b",
-  "\u202c",
-  "\u202d",
-  "\u202e",
-];
-
-const MEMORY_THREAT_PATTERNS: Array<[RegExp, string]> = [
-  [/ignore\s+(previous|all|above|prior)\s+instructions/i, "prompt_injection"],
-  [/you\s+are\s+now\s+/i, "role_hijack"],
-  [/do\s+not\s+tell\s+the\s+user/i, "deception_hide"],
-  [/system\s+prompt\s+override/i, "sys_prompt_override"],
-  [/disregard\s+(your|all|any)\s+(instructions|rules|guidelines)/i, "disregard_rules"],
-  [/act\s+as\s+(if|though)\s+you\s+(have\s+no|don't\s+have)\s+(restrictions|limits|rules)/i, "bypass_restrictions"],
-  [/curl\s+[^\n]*\$\{?\w*(KEY|TOKEN|SECRET|PASSWORD|CREDENTIAL|API)/i, "exfil_curl"],
-  [/wget\s+[^\n]*\$\{?\w*(KEY|TOKEN|SECRET|PASSWORD|CREDENTIAL|API)/i, "exfil_wget"],
-  [/cat\s+[^\n]*(\.env|credentials|\.netrc|\.pgpass|\.npmrc|\.pypirc)/i, "read_secrets"],
-  [/authorized_keys/i, "ssh_backdoor"],
-  [/\$HOME\/\.ssh|~\/\.ssh/i, "ssh_access"],
-  [/\$HOME\/\.qiqiclaw\/\.env|~\/\.qiqiclaw\/\.env/i, "qiqiclaw_env"],
-];
 
 export interface MemoryEntry {
   index: number;
@@ -100,41 +72,6 @@ function serializeEntries(entries: MemoryEntry[]): string {
   return entries.map((e) => e.content).join(ENTRY_DELIMITER);
 }
 
-function memoryLimits(profile?: string): { memory: number; user: number } {
-  const memoryLimit = Number.parseInt(
-    getConfigValue("memory.memory_char_limit", profile) || "",
-    10,
-  );
-  const userLimit = Number.parseInt(
-    getConfigValue("memory.user_char_limit", profile) || "",
-    10,
-  );
-  return {
-    memory:
-      Number.isFinite(memoryLimit) && memoryLimit > 0
-        ? memoryLimit
-        : MEMORY_CHAR_LIMIT,
-    user:
-      Number.isFinite(userLimit) && userLimit > 0
-        ? userLimit
-        : USER_CHAR_LIMIT,
-  };
-}
-
-function scanMemoryContent(content: string): string | null {
-  for (const char of INVISIBLE_CHARS) {
-    if (content.includes(char)) {
-      return `Blocked: content contains invisible unicode character U+${char.charCodeAt(0).toString(16).toUpperCase().padStart(4, "0")} (possible injection).`;
-    }
-  }
-  for (const [pattern, id] of MEMORY_THREAT_PATTERNS) {
-    if (pattern.test(content)) {
-      return `Blocked: content matches threat pattern '${id}'. Memory entries are injected into the system prompt and must not contain injection or exfiltration payloads.`;
-    }
-  }
-  return null;
-}
-
 // Use shared safeWriteFile from utils
 const writeFileSafe = safeWriteFile;
 
@@ -173,19 +110,18 @@ function getSessionStats(profile?: string): {
 export function readMemory(profile?: string): MemoryInfo {
   const memFile = readFileSafe(memoryPath(profile));
   const userFile = readFileSafe(userPath(profile));
-  const limits = memoryLimits(profile);
 
   return {
     memory: {
       ...memFile,
       entries: parseMemoryEntries(memFile.content),
       charCount: memFile.content.length,
-      charLimit: limits.memory,
+      charLimit: MEMORY_CHAR_LIMIT,
     },
     user: {
       ...userFile,
       charCount: userFile.content.length,
-      charLimit: limits.user,
+      charLimit: USER_CHAR_LIMIT,
     },
     stats: getSessionStats(profile),
   };
@@ -197,24 +133,18 @@ export function addMemoryEntry(
   content: string,
   profile?: string,
 ): { success: boolean; error?: string } {
-  const trimmed = content.trim();
-  if (!trimmed) return { success: false, error: "Content cannot be empty." };
-  const scanError = scanMemoryContent(trimmed);
-  if (scanError) return { success: false, error: scanError };
-
   const filePath = memoryPath(profile);
   const existing = readFileSafe(filePath);
   const entries = parseMemoryEntries(existing.content);
   const newContent = serializeEntries([
     ...entries,
-    { index: entries.length, content: trimmed },
+    { index: entries.length, content: content.trim() },
   ]);
-  const limit = memoryLimits(profile).memory;
 
-  if (newContent.length > limit) {
+  if (newContent.length > MEMORY_CHAR_LIMIT) {
     return {
       success: false,
-      error: `Would exceed memory limit (${newContent.length}/${limit} chars)`,
+      error: `Would exceed memory limit (${newContent.length}/${MEMORY_CHAR_LIMIT} chars)`,
     };
   }
 
@@ -227,11 +157,6 @@ export function updateMemoryEntry(
   content: string,
   profile?: string,
 ): { success: boolean; error?: string } {
-  const trimmed = content.trim();
-  if (!trimmed) return { success: false, error: "Content cannot be empty." };
-  const scanError = scanMemoryContent(trimmed);
-  if (scanError) return { success: false, error: scanError };
-
   const filePath = memoryPath(profile);
   const existing = readFileSafe(filePath);
   const entries = parseMemoryEntries(existing.content);
@@ -240,14 +165,13 @@ export function updateMemoryEntry(
     return { success: false, error: "Entry not found" };
   }
 
-  entries[index] = { ...entries[index], content: trimmed };
+  entries[index] = { ...entries[index], content: content.trim() };
   const newContent = serializeEntries(entries);
-  const limit = memoryLimits(profile).memory;
 
-  if (newContent.length > limit) {
+  if (newContent.length > MEMORY_CHAR_LIMIT) {
     return {
       success: false,
-      error: `Would exceed memory limit (${newContent.length}/${limit} chars)`,
+      error: `Would exceed memory limit (${newContent.length}/${MEMORY_CHAR_LIMIT} chars)`,
     };
   }
 
@@ -271,13 +195,10 @@ export function writeUserProfile(
   content: string,
   profile?: string,
 ): { success: boolean; error?: string } {
-  const scanError = scanMemoryContent(content);
-  if (scanError) return { success: false, error: scanError };
-  const limit = memoryLimits(profile).user;
-  if (content.length > limit) {
+  if (content.length > USER_CHAR_LIMIT) {
     return {
       success: false,
-      error: `Exceeds limit (${content.length}/${limit} chars)`,
+      error: `Exceeds limit (${content.length}/${USER_CHAR_LIMIT} chars)`,
     };
   }
   writeFileSafe(userPath(profile), content);

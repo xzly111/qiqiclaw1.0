@@ -4,7 +4,14 @@ export const PROVIDERS_WITHOUT_API_KEYS = new Set([
   "ollama",
   "vllm",
   "llamacpp",
+  "nous",
   "openai-codex",
+  "codex-cli",
+  "qwen-oauth",
+  "google-gemini-cli",
+  "minimax-oauth",
+  "copilot-acp",
+  "bedrock",
 ]);
 
 export function providerDoesNotNeedApiKey(provider: string): boolean {

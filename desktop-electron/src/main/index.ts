@@ -34,6 +34,7 @@ import {
   runHermesImport,
   runHermesDump,
   listMcpServers,
+  discoverMemoryProviders,
   readLogs,
   InstallProgress,
 } from "./installer";
@@ -42,6 +43,7 @@ import {
   runQiqiclawAuthLogin,
   cancelQiqiclawAuthLogin,
   detectDeviceCode,
+  getProviderAuthStatus,
 } from "./qiqiclaw-auth";
 import {
   isRemoteMode,
@@ -54,8 +56,6 @@ import {
   stopHealthPolling,
   restartGateway,
   restartInstalledGateway,
-  startInstalledGateway,
-  stopInstalledGateway,
   stopInstalledGatewayService,
   ensureLocalApiUsable,
   ensureSshTunnelIfNeeded,
@@ -63,11 +63,6 @@ import {
   getRemoteAuthHeader,
   coerceQiqiclawGatewayUrl,
 } from "./qiqiclaw";
-import {
-  getGatewaySetupSchema,
-  getGatewaySetupStatus,
-} from "./gateway-setup";
-import { getMemoryStatus, setMemoryProvider } from "./memory-setup";
 import {
   startSshTunnel,
   stopSshTunnel,
@@ -183,6 +178,15 @@ import {
   isAllowedWebviewUrl,
 } from "./security";
 import type { AppLocale } from "../shared/i18n/types";
+
+const AUTH_REQUIRED_MODEL_PROVIDERS = new Set([
+  "nous",
+  "openai-codex",
+  "qwen-oauth",
+  "google-gemini-cli",
+  "minimax-oauth",
+]);
+
 import {
   sshListInstalledSkills,
   sshGetSkillContent,
@@ -541,6 +545,9 @@ function setupIPC(): void {
     );
   });
   ipcMain.handle("oauth-login-cancel", () => cancelQiqiclawAuthLogin());
+  ipcMain.handle("provider-auth-status", (_event, provider: string) =>
+    getProviderAuthStatus(provider),
+  );
 
   // Configuration (profile-aware)
   ipcMain.handle("get-locale", () => getAppLocale());
@@ -641,6 +648,16 @@ function setupIPC(): void {
         return true;
       }
       const prev = getModelConfig(profile);
+      const cleanProvider = provider.trim().toLowerCase();
+      if (AUTH_REQUIRED_MODEL_PROVIDERS.has(cleanProvider)) {
+        const status = await getProviderAuthStatus(cleanProvider);
+        if (!status.logged_in) {
+          throw new Error(
+            status.error ||
+              `${cleanProvider} is not authenticated. Run qiqiclaw model to configure it.`,
+          );
+        }
+      }
       setModelConfig(provider, model, baseUrl, profile);
 
       // Restart gateway when provider, model, or endpoint changes so it picks up new config
@@ -1029,8 +1046,7 @@ function setupIPC(): void {
       // spawn a non-existent local hermes-agent (issue #266).
       return false;
     }
-    const started = await startInstalledGateway();
-    return started || startGateway();
+    return startGateway();
   });
   ipcMain.handle("stop-gateway", async () => {
     const conn = getConnectionConfig();
@@ -1042,8 +1058,7 @@ function setupIPC(): void {
       // No local gateway to stop in pure remote mode.
       return true;
     }
-    const stopped = await stopInstalledGateway();
-    if (!stopped) stopGateway(true);
+    stopGateway(true);
     return true;
   });
   ipcMain.handle("gateway-status", () => {
@@ -1051,12 +1066,6 @@ function setupIPC(): void {
     if (conn.mode === "ssh" && conn.ssh) return sshGatewayStatus(conn.ssh);
     return isGatewayRunning();
   });
-  ipcMain.handle("gateway-setup-schema", (_event, profile?: string) =>
-    getGatewaySetupSchema(profile),
-  );
-  ipcMain.handle("gateway-setup-status", (_event, profile?: string) =>
-    getGatewaySetupStatus(profile),
-  );
 
   // Platform toggles (config.yaml platforms section)
   ipcMain.handle("get-platform-enabled", (_event, profile?: string) => {
@@ -1654,73 +1663,11 @@ function setupIPC(): void {
   );
 
   // Memory providers
-  ipcMain.handle("memory-status", (_event, profile?: string) => {
-    const conn = getConnectionConfig();
-    if (conn.mode === "ssh" && conn.ssh) {
-      return Promise.all([
-        sshGetConfigValue(conn.ssh, "memory.provider", profile),
-        sshDiscoverMemoryProviders(conn.ssh, profile),
-      ]).then(([active, providers]) => ({
-        version: 1,
-        home: "",
-        memory: {
-          memory_enabled: true,
-          user_profile_enabled: true,
-          memory_char_limit: 2200,
-          user_char_limit: 1375,
-        },
-        active_provider: active || "",
-        active_provider_known: true,
-        providers: providers.map((p) => ({
-          name: p.name,
-          setup_hint: p.installed ? "installed" : "not installed",
-          available: p.installed,
-          fields: p.envVars.map((envVar) => ({
-            key: envVar,
-            description: envVar,
-            secret: true,
-            env_var: envVar,
-            url: "",
-            choices: [],
-            default: null,
-            when: null,
-          })),
-          has_post_setup: false,
-        })),
-        builtin_files: { memory: 0, user: 0 },
-      }));
-    }
-    return getMemoryStatus(profile);
-  });
-  ipcMain.handle(
-    "set-memory-provider",
-    (_event, provider: string, profile?: string) => {
-      const conn = getConnectionConfig();
-      if (conn.mode === "ssh" && conn.ssh) {
-        const value =
-          provider && !["builtin", "built-in", "none", "off"].includes(provider)
-            ? provider
-            : "";
-        return sshSetConfigValue(conn.ssh, "memory.provider", value, profile).then(
-          () => ({ success: true, active_provider: value }),
-        );
-      }
-      return setMemoryProvider(provider, profile);
-    },
-  );
   ipcMain.handle("discover-memory-providers", (_event, profile?: string) => {
     const conn = getConnectionConfig();
     if (conn.mode === "ssh" && conn.ssh)
       return sshDiscoverMemoryProviders(conn.ssh, profile);
-    return getMemoryStatus(profile).then((status) =>
-      status.providers.map((p) => ({
-        name: p.name,
-        description: `memory.providers.${p.name}`,
-        installed: true,
-        active: p.name === status.active_provider,
-        envVars: p.fields.map((f) => f.env_var).filter(Boolean),
-      })),
-    );
+    return discoverMemoryProviders(profile);
   });
 
   // Log viewer

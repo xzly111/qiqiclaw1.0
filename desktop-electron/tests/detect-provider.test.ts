@@ -14,10 +14,10 @@ describe("detectProviderFromUrl", () => {
     expect(detectProviderFromUrl("https://api.anthropic.com")).toBe(
       "anthropic",
     );
-    expect(detectProviderFromUrl("https://api.openai.com/v1")).toBe("openai");
+    expect(detectProviderFromUrl("https://api.openai.com/v1")).toBe("custom");
     expect(
       detectProviderFromUrl("https://generativelanguage.googleapis.com/v1beta"),
-    ).toBe("google");
+    ).toBe("gemini");
     expect(detectProviderFromUrl("https://api.x.ai/v1")).toBe("xai");
     expect(
       detectProviderFromUrl("https://inference-api.nousresearch.com/v1"),
@@ -26,7 +26,7 @@ describe("detectProviderFromUrl", () => {
       detectProviderFromUrl(
         "https://dashscope-intl.aliyuncs.com/compatible-mode/v1",
       ),
-    ).toBe("qwen");
+    ).toBe("alibaba");
     expect(detectProviderFromUrl("https://api.minimax.chat/v1")).toBe(
       "minimax",
     );
@@ -75,7 +75,7 @@ describe("detectProviderFromUrl", () => {
   });
 
   it("is case-insensitive", () => {
-    expect(detectProviderFromUrl("HTTPS://API.OPENAI.COM")).toBe("openai");
+    expect(detectProviderFromUrl("HTTPS://API.OPENAI.COM")).toBe("custom");
     expect(detectProviderFromUrl("HTTP://LOCALHOST:11434")).toBe("custom");
   });
 

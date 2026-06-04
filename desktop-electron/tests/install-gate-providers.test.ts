@@ -16,21 +16,17 @@ describe("expectedEnvKeyForModel — provider-name lookup", () => {
   it.each([
     ["openrouter", "OPENROUTER_API_KEY"],
     ["anthropic", "ANTHROPIC_API_KEY"],
-    ["openai", "OPENAI_API_KEY"],
-    ["google", "GOOGLE_API_KEY"],
+    ["lmstudio", "LM_API_KEY"],
+    ["gemini", "GOOGLE_API_KEY"],
     ["xai", "XAI_API_KEY"],
     ["deepseek", "DEEPSEEK_API_KEY"], // the specific provider from issue #236
-    ["groq", "GROQ_API_KEY"],
-    ["mistral", "MISTRAL_API_KEY"],
-    ["together", "TOGETHER_API_KEY"],
-    ["fireworks", "FIREWORKS_API_KEY"],
-    ["cerebras", "CEREBRAS_API_KEY"],
-    ["perplexity", "PERPLEXITY_API_KEY"],
     ["huggingface", "HF_TOKEN"], // exception to the *_API_KEY convention
-    ["qwen", "QWEN_API_KEY"],
+    ["alibaba", "DASHSCOPE_API_KEY"],
     ["minimax", "MINIMAX_API_KEY"],
     ["glm", "GLM_API_KEY"],
     ["kimi", "KIMI_API_KEY"],
+    ["stepfun", "STEPFUN_API_KEY"],
+    ["ai-gateway", "AI_GATEWAY_API_KEY"],
   ])("maps provider %s → %s", (provider, expected) => {
     expect(expectedEnvKeyForModel(provider, "")).toBe(expected);
   });
@@ -41,7 +37,7 @@ describe("expectedEnvKeyForModel — provider-name lookup", () => {
   });
 
   it("trims surrounding whitespace from the provider name", () => {
-    expect(expectedEnvKeyForModel("  groq  ", "")).toBe("GROQ_API_KEY");
+    expect(expectedEnvKeyForModel("  gemini  ", "")).toBe("GOOGLE_API_KEY");
   });
 });
 
@@ -62,6 +58,12 @@ describe("expectedEnvKeyForModel — URL fallback for custom/auto providers", ()
     expect(expectedEnvKeyForModel("auto", "https://api.mistral.ai/v1")).toBe(
       "MISTRAL_API_KEY",
     );
+    expect(
+      expectedEnvKeyForModel(
+        "auto",
+        "https://dashscope-intl.aliyuncs.com/compatible-mode/v1",
+      ),
+    ).toBe("DASHSCOPE_API_KEY");
   });
 
   it("returns null for unknown provider with unknown URL", () => {

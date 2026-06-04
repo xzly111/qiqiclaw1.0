@@ -6,33 +6,27 @@ import {
 
 describe("provider-registry", () => {
   describe("canonicalProviderBaseUrl", () => {
-    it("returns the canonical URL for built-in OpenAI-compatible providers", () => {
+    it("returns backend canonical URLs for built-in providers", () => {
       expect(canonicalProviderBaseUrl("deepseek")).toBe(
         "https://api.deepseek.com/v1",
       );
-      expect(canonicalProviderBaseUrl("groq")).toBe(
-        "https://api.groq.com/openai/v1",
+      expect(canonicalProviderBaseUrl("gemini")).toBe(
+        "https://generativelanguage.googleapis.com/v1beta",
       );
-      expect(canonicalProviderBaseUrl("mistral")).toBe(
-        "https://api.mistral.ai/v1",
+      expect(canonicalProviderBaseUrl("alibaba")).toBe(
+        "https://dashscope-intl.aliyuncs.com/compatible-mode/v1",
       );
-      expect(canonicalProviderBaseUrl("together")).toBe(
-        "https://api.together.xyz/v1",
+      expect(canonicalProviderBaseUrl("lmstudio")).toBe(
+        "http://127.0.0.1:1234/v1",
       );
-      expect(canonicalProviderBaseUrl("fireworks")).toBe(
-        "https://api.fireworks.ai/inference/v1",
-      );
-      expect(canonicalProviderBaseUrl("cerebras")).toBe(
-        "https://api.cerebras.ai/v1",
+      expect(canonicalProviderBaseUrl("openai-codex")).toBe(
+        "https://chatgpt.com/backend-api/codex",
       );
     });
 
-    it("returns the canonical URL for the Big3 (openai / anthropic / openrouter)", () => {
-      expect(canonicalProviderBaseUrl("openai")).toBe(
-        "https://api.openai.com/v1",
-      );
+    it("returns the canonical URL for Anthropic and OpenRouter", () => {
       expect(canonicalProviderBaseUrl("anthropic")).toBe(
-        "https://api.anthropic.com/v1",
+        "https://api.anthropic.com",
       );
       expect(canonicalProviderBaseUrl("openrouter")).toBe(
         "https://openrouter.ai/api/v1",
@@ -43,8 +37,8 @@ describe("provider-registry", () => {
       expect(canonicalProviderBaseUrl("DeepSeek")).toBe(
         "https://api.deepseek.com/v1",
       );
-      expect(canonicalProviderBaseUrl("MISTRAL")).toBe(
-        "https://api.mistral.ai/v1",
+      expect(canonicalProviderBaseUrl("GEMINI")).toBe(
+        "https://generativelanguage.googleapis.com/v1beta",
       );
     });
 
@@ -58,20 +52,40 @@ describe("provider-registry", () => {
       expect(canonicalProviderBaseUrl("")).toBeNull();
     });
 
-    it("the registry covers every built-in remote OpenAI-compat provider", () => {
-      // These are the provider ids that qiqiclaw-desktop's renderer
-      // exposes as built-in "remote" presets (constants.ts:LOCAL_PRESETS,
-      // group: "remote"). They MUST have canonical URLs here — otherwise
-      // setModelConfig would silently leave `base_url:` empty when the
-      // user picks them, which is the regression this module exists to
-      // prevent.
+    it("the registry covers every backend canonical provider with a default base URL", () => {
       const requiredBuiltins = [
-        "groq",
+        "nous",
+        "openrouter",
+        "lmstudio",
+        "anthropic",
+        "openai-codex",
+        "xiaomi",
+        "tencent-tokenhub",
+        "nvidia",
+        "qwen-oauth",
+        "copilot",
+        "copilot-acp",
+        "huggingface",
+        "gemini",
+        "google-gemini-cli",
         "deepseek",
-        "together",
-        "fireworks",
-        "cerebras",
-        "mistral",
+        "xai",
+        "zai",
+        "kimi-coding",
+        "kimi-coding-cn",
+        "stepfun",
+        "minimax",
+        "minimax-oauth",
+        "minimax-cn",
+        "alibaba",
+        "ollama-cloud",
+        "arcee",
+        "gmi",
+        "kilocode",
+        "opencode-zen",
+        "opencode-go",
+        "bedrock",
+        "ai-gateway",
       ];
       for (const provider of requiredBuiltins) {
         expect(PROVIDER_BASE_URLS[provider]).toBeTruthy();
