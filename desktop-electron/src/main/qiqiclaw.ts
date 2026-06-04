@@ -488,7 +488,7 @@ function sendMessageViaApi(
       });
     }
   }
-  if (!_resumeSessionId && history && history.length > 0) {
+  if (history && history.length > 0) {
     const provider = mc.provider || "auto";
     const model = mc.model || "deepseek-chat";
     messages.unshift({

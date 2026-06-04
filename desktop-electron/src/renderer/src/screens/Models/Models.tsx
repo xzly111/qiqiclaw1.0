@@ -227,6 +227,7 @@ function Models({ visible }: ModelsProps = {}): React.JSX.Element {
         formProvider,
         model,
         formBaseUrl.trim(),
+        formApiKey.trim() || undefined,
       );
     }
 

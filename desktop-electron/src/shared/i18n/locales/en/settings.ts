@@ -63,6 +63,8 @@ export default {
     "Set this provider's API key in .env to load the available model list",
   discoveryError:
     "Couldn't reach the provider's model list — you can still type a model name",
+  modelNotDiscovered:
+    "This model is not in the provider's returned model list, so it will not be added to the model library",
   customBaseUrlHint: "OpenAI-compatible API endpoint",
   poolHint:
     "Add multiple API Keys for the same provider for automatic rotation and load balancing. QiQiClaw will cycle through them.",

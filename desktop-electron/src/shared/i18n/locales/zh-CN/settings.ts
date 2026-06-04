@@ -59,6 +59,7 @@ export default {
   discoveredCount: "{{count}} 个可用模型 — 输入以筛选",
   discoveryNoKey: "请在 .env 中设置此提供商的 API Key 以加载可用模型列表",
   discoveryError: "无法获取提供商的模型列表 — 你仍可手动输入模型名",
+  modelNotDiscovered: "该模型不在提供商返回的模型列表中，不会加入模型库",
   customBaseUrlHint: "兼容 OpenAI 的 API / 中转站地址",
   poolHint:
     "为同一提供商或中转站添加多个 API Key,以便自动轮换和负载均衡。选择 OpenAI 兼容 / 中转站时需填写 Base URL。",

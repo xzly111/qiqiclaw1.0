@@ -64,6 +64,8 @@ export default {
     "Atur API key provider ini di .env untuk memuat daftar model yang tersedia",
   discoveryError:
     "Tidak dapat menjangkau daftar model provider — Anda masih bisa mengetik nama model",
+  modelNotDiscovered:
+    "Model ini tidak ada dalam daftar model yang dikembalikan provider, jadi tidak akan ditambahkan ke pustaka model",
   customBaseUrlHint: "Endpoint API kompatibel OpenAI",
   poolHint:
     "Tambahkan beberapa API Key untuk provider yang sama agar QiQiClaw dapat melakukan rotasi otomatis dan load balancing.",

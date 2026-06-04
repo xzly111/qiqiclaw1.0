@@ -66,6 +66,8 @@ export default {
     "Defina a chave de API deste provedor no .env para carregar a lista de modelos disponíveis",
   discoveryError:
     "Não foi possível acessar a lista de modelos do provedor — você ainda pode digitar um nome de modelo",
+  modelNotDiscovered:
+    "Este modelo não está na lista retornada pelo provedor, então não será adicionado à biblioteca de modelos",
   customBaseUrlHint: "Endpoint da API compatível com OpenAI",
   poolHint:
     "Adicione várias chaves de API para o mesmo provedor para rotação automática e balanceamento de carga. O QiQiClaw alternará entre elas.",

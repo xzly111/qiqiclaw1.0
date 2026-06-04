@@ -62,6 +62,8 @@ export default {
     "利用可能なモデル一覧を読み込むには、このプロバイダの API キーを .env に設定してください",
   discoveryError:
     "プロバイダのモデル一覧を取得できませんでした — モデル名を直接入力することもできます",
+  modelNotDiscovered:
+    "このモデルはプロバイダが返したモデル一覧にないため、モデルライブラリには追加されません",
   customBaseUrlHint: "OpenAI 互換 API エンドポイント",
   poolHint:
     "同じプロバイダの API キーを複数追加して自動ローテーション・負荷分散。QiQiClaw が順に使い回します。",

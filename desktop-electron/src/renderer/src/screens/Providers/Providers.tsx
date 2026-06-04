@@ -154,30 +154,7 @@ function Providers({
     };
   }, [modelProvider, modelName, modelBaseUrl, saveModelConfig]);
 
-  // Separately, persist the (provider, model) pair to the Models library
-  // — but only after the user has been idle long enough that they've
-  // plausibly finished typing the model name.  The active-save debounce
-  // at 500 ms used to call `addModel` on every keystroke pause, leaving
-  // dead intermediate entries ("deepseek-reaso", "deepseek-reason", …)
-  // every time someone typed slowly.  2 s wait is enough for almost any
-  // real edit while still landing the entry without an explicit Save click.
   const modelLibTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(() => {
-    if (!modelLoaded.current) return;
-    if (!modelName.trim()) return;
-    if (modelLibTimer.current) clearTimeout(modelLibTimer.current);
-    modelLibTimer.current = setTimeout(() => {
-      const displayName = modelName.split("/").pop() || modelName;
-      window.qiqiclawAPI
-        .addModel(displayName, modelProvider, modelName, modelBaseUrl)
-        .catch(() => {
-          /* non-fatal — library write is best-effort */
-        });
-    }, 2000);
-    return () => {
-      if (modelLibTimer.current) clearTimeout(modelLibTimer.current);
-    };
-  }, [modelProvider, modelName, modelBaseUrl]);
 
   async function handleBlur(key: string): Promise<void> {
     // Cancel any pending debounced save for this key — the blur handler
@@ -355,6 +332,48 @@ function Providers({
     refreshToken: discoveryRefresh,
   });
   const discoveryListId = "provider-model-discovery";
+  const trimmedModelName = modelName.trim();
+  const discoveredModelSet = new Set(discovery.models);
+  const modelIsDiscoverable =
+    !!trimmedModelName &&
+    discovery.status === "ok" &&
+    discoveredModelSet.has(trimmedModelName);
+
+  // Persist a model-library entry only after the provider's /models endpoint
+  // has confirmed the exact model id. This keeps mistyped or invalid provider
+  // configurations out of the chat model picker.
+  useEffect(() => {
+    if (!modelLoaded.current) return;
+    if (modelLibTimer.current) {
+      clearTimeout(modelLibTimer.current);
+      modelLibTimer.current = null;
+    }
+    if (!modelIsDiscoverable) return;
+    modelLibTimer.current = setTimeout(() => {
+      const displayName = trimmedModelName.split("/").pop() || trimmedModelName;
+      window.qiqiclawAPI
+        .addModel(
+          displayName,
+          modelProvider,
+          trimmedModelName,
+          isCustomProvider ? modelBaseUrl.trim() : "",
+          undefined,
+          profile,
+        )
+        .catch(() => {
+          /* non-fatal — library write is best-effort */
+        });
+    }, 400);
+    return () => {
+      if (modelLibTimer.current) clearTimeout(modelLibTimer.current);
+    };
+  }, [
+    modelProvider,
+    trimmedModelName,
+    modelBaseUrl,
+    isCustomProvider,
+    modelIsDiscoverable,
+  ]);
 
   return (
     <div className="settings-container">
@@ -455,6 +474,13 @@ function Providers({
                     ? t("settings.discoveryError")
                     : t("settings.modelHint")}
           </div>
+          {trimmedModelName &&
+            discovery.status === "ok" &&
+            !modelIsDiscoverable && (
+              <div className="setup-error" style={{ marginTop: 8 }}>
+                {t("settings.modelNotDiscovered")}
+              </div>
+            )}
         </div>
 
         {isCustomProvider && (

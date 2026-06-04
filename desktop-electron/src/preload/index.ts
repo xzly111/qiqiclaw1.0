@@ -660,6 +660,8 @@ const qiqiclawAPI = {
     provider: string,
     model: string,
     baseUrl: string,
+    apiKey?: string,
+    profile?: string,
   ): Promise<{
     id: string;
     name: string;
@@ -667,7 +669,8 @@ const qiqiclawAPI = {
     model: string;
     baseUrl: string;
     createdAt: number;
-  }> => ipcRenderer.invoke("add-model", name, provider, model, baseUrl),
+  }> =>
+    ipcRenderer.invoke("add-model", name, provider, model, baseUrl, apiKey, profile),
 
   removeModel: (id: string): Promise<boolean> =>
     ipcRenderer.invoke("remove-model", id),

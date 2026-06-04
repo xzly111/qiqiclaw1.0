@@ -540,6 +540,8 @@ interface QiQiClawAPI {
     provider: string,
     model: string,
     baseUrl: string,
+    apiKey?: string,
+    profile?: string,
   ) => Promise<{
     id: string;
     name: string;

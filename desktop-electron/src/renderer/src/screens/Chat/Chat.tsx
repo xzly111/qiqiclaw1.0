@@ -258,7 +258,6 @@ function Chat({
         queueRef.current = [];
         setQueuedCount(0);
         await modelConfig.selectModel(provider, model, baseUrl);
-        setQiQiClawSessionId(null);
         setToolProgress(null);
         setUsage(null);
       } finally {

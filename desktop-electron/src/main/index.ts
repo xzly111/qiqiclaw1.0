@@ -1333,18 +1333,37 @@ function setupIPC(): void {
   });
   ipcMain.handle(
     "add-model",
-    (
+    async (
       _event,
       name: string,
       provider: string,
       model: string,
       baseUrl: string,
+      apiKey?: string,
+      profile?: string,
     ) => {
+      const cleanProvider = provider.trim();
+      const cleanModel = model.trim();
+      const cleanBaseUrl = baseUrl.trim();
+      const discovery = await discoverProviderModels(
+        cleanProvider,
+        cleanProvider === "custom" ? cleanBaseUrl : undefined,
+        apiKey,
+        profile,
+      );
+      if (
+        discovery.status !== "ok" ||
+        !discovery.models.includes(cleanModel)
+      ) {
+        throw new Error(
+          `Model "${cleanModel}" was not returned by the provider model list.`,
+        );
+      }
       const conn = getConnectionConfig();
       if (conn.mode === "ssh" && conn.ssh) {
-        return sshAddModel(conn.ssh, name, provider, model, baseUrl);
+        return sshAddModel(conn.ssh, name, cleanProvider, cleanModel, cleanBaseUrl);
       }
-      return addModel(name, provider, model, baseUrl);
+      return addModel(name.trim(), cleanProvider, cleanModel, cleanBaseUrl);
     },
   );
   ipcMain.handle("remove-model", (_event, id: string) => {

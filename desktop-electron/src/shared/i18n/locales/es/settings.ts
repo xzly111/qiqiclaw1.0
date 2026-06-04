@@ -66,6 +66,8 @@ export default {
     "Define la API key de este proveedor en .env para cargar la lista de modelos disponibles",
   discoveryError:
     "No se pudo acceder a la lista de modelos del proveedor — aún puedes escribir un nombre de modelo",
+  modelNotDiscovered:
+    "Este modelo no está en la lista devuelta por el proveedor, así que no se añadirá a la biblioteca de modelos",
   customBaseUrlHint: "Endpoint de API compatible con OpenAI",
   poolHint:
     "Agrega varias API keys para el mismo proveedor para la rotación automática y el equilibrio de carga. QiQiClaw alternará entre ellas.",

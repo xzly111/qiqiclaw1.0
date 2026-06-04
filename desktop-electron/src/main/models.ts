@@ -3,7 +3,6 @@ import { join } from "path";
 import { randomUUID } from "crypto";
 import { QIQICLAW_HOME } from "./installer";
 import { safeWriteFile, profilePaths } from "./utils";
-import DEFAULT_MODELS from "./default-models";
 
 const MODELS_FILE = join(QIQICLAW_HOME, "models.json");
 
@@ -88,14 +87,7 @@ function loadCustomProviders(profile?: string): CustomProviderEntry[] {
 }
 
 function seedDefaults(profile?: string): SavedModel[] {
-  const models: SavedModel[] = DEFAULT_MODELS.map((m) => ({
-    id: randomUUID(),
-    name: m.name,
-    provider: m.provider,
-    model: m.model,
-    baseUrl: m.baseUrl,
-    createdAt: Date.now(),
-  }));
+  const models: SavedModel[] = [];
   try {
     const { envFile } = profilePaths(profile);
     const cpModels = loadCustomProviders(profile);
