@@ -381,6 +381,7 @@ function fetchModelsHttp(
   url: string,
   headers: Record<string, string>,
   timeoutMs: number,
+  redirectsLeft = 3,
 ): Promise<string[]> {
   return new Promise((resolve) => {
     const u = new URL(url);
@@ -396,6 +397,27 @@ function fetchModelsHttp(
         timeout: timeoutMs,
       },
       (res) => {
+        if (
+          res.statusCode &&
+          res.statusCode >= 300 &&
+          res.statusCode < 400 &&
+          res.headers.location &&
+          redirectsLeft > 0
+        ) {
+          res.resume();
+          try {
+            const nextUrl = new URL(res.headers.location, url).toString();
+            void fetchModelsHttp(
+              nextUrl,
+              headers,
+              timeoutMs,
+              redirectsLeft - 1,
+            ).then(resolve);
+          } catch {
+            resolve([]);
+          }
+          return;
+        }
         if (!res.statusCode || res.statusCode >= 400) {
           res.resume();
           resolve([]);

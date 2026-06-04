@@ -1518,6 +1518,7 @@ function upsertYamlItemField(item: string, key: string, value: string): string {
 
 function upsertYamlItemModel(item: string, model: string): string {
   const quotedModel = yamlQuote(model);
+  const bareModel = model.trim();
   const modelsHeader = /^(\s*)models:\s*$/m.exec(item);
   if (!modelsHeader) {
     return `${item.replace(/\n?$/, "\n")}  models:\n    ${quotedModel}: {}\n`;
@@ -1530,7 +1531,10 @@ function upsertYamlItemModel(item: string, model: string): string {
       ? bodyStart + nextSibling.index + 1
       : item.length;
   const body = item.slice(bodyStart, bodyEnd);
-  const modelRe = new RegExp(`^\\s{4}${escapeRegex(quotedModel)}:\\s*`, "m");
+  const modelRe = new RegExp(
+    `^\\s{4}(?:${escapeRegex(quotedModel)}|${escapeRegex(bareModel)}):\\s*`,
+    "m",
+  );
   if (modelRe.test(body)) return item;
   return `${item.slice(0, bodyEnd).replace(/\n?$/, "\n")}    ${quotedModel}: {}\n${item.slice(bodyEnd)}`;
 }
@@ -1588,10 +1592,15 @@ function upsertCustomProvidersEntry(
   let match: RegExpExecArray | null;
   while ((match = itemRe.exec(body))) {
     const item = match[0];
-    if (
-      normalizeBaseUrlForCompare(itemBaseUrl(item)) ===
-      normalizeBaseUrlForCompare(entry.baseUrl)
-    ) {
+    const entryTargets = new Set(
+      baseUrlAliases(entry.baseUrl).map((alias) =>
+        normalizeBaseUrlForCompare(alias),
+      ),
+    );
+    const itemAliases = baseUrlAliases(itemBaseUrl(item)).map((alias) =>
+      normalizeBaseUrlForCompare(alias),
+    );
+    if (itemAliases.some((alias) => entryTargets.has(alias))) {
       const replacement = upsertCustomProviderItem(item, entry);
       return (
         content.slice(0, bodyStart + match.index) +

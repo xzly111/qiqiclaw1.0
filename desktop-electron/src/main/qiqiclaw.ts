@@ -182,6 +182,11 @@ const OPENAI_COMPAT_PROVIDERS = new Set([
   "llamacpp",
 ]);
 
+function isOpenAICompatProvider(provider: string): boolean {
+  const lower = (provider || "").trim().toLowerCase();
+  return OPENAI_COMPAT_PROVIDERS.has(lower) || lower.startsWith("custom:");
+}
+
 // Map base-URL patterns to the API key env var they need
 const URL_KEY_MAP: Array<{ pattern: RegExp; envKey: string }> = [
   { pattern: /openrouter\.ai/i, envKey: "OPENROUTER_API_KEY" },
@@ -968,7 +973,7 @@ function sendMessageViaCli(
     }
   }
 
-  const isCustomEndpoint = OPENAI_COMPAT_PROVIDERS.has(mc.provider);
+  const isCustomEndpoint = isOpenAICompatProvider(mc.provider);
   if (isCustomEndpoint && mc.baseUrl) {
     const inferenceBaseUrl = normaliseOpenAICompatBaseUrl(mc.baseUrl);
     // Check if this model has an explicit apiMode from custom_providers

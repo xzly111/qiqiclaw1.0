@@ -279,6 +279,41 @@ describe("CLI fallback session id propagation", () => {
     expect(env.OPENAI_API_KEY).toBe("sk-relay-from-pool");
   });
 
+  it("treats credential-pool custom provider ids as OpenAI-compatible in CLI fallback", async () => {
+    modelConfigRef.value = {
+      model: "gpt-5.5",
+      provider: "custom:oneapi",
+      baseUrl: "https://oneapi.hk",
+    };
+    credentialPoolRef.value = {
+      "custom:oneapi": [
+        {
+          access_token: "sk-relay-from-pool",
+          base_url: "https://oneapi.hk/v1",
+        },
+      ],
+    };
+
+    const done = new Promise<string | undefined>((resolve) => {
+      sendMessage("hi", {
+        onChunk: () => {},
+        onDone: resolve,
+        onError: () => {},
+      }).then(() => {
+        const proc = spawned[0];
+        proc.stdout.emit("data", Buffer.from("Hi there"));
+        proc.emit("close", 0);
+      });
+    });
+
+    await expect(done).resolves.toBeUndefined();
+    const env = spawned.find((proc) => proc.spawnOptions?.env?.OPENAI_BASE_URL)
+      ?.spawnOptions?.env;
+    expect(env?.QIQICLAW_INFERENCE_PROVIDER).toBe("custom");
+    expect(env?.OPENAI_BASE_URL).toBe("https://oneapi.hk/v1");
+    expect(env?.OPENAI_API_KEY).toBe("sk-relay-from-pool");
+  });
+
   it("continues a CLI-created timestamp session over the API instead of minting a desk id", async () => {
     const cliSessionId = "20260527_143413_10df4c";
     const firstDone = new Promise<string | undefined>((resolve) => {

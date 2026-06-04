@@ -162,6 +162,36 @@ describe("model-discovery", () => {
     expect(result.models).toEqual(["relay-root-model"]);
   });
 
+  it("follows redirects while discovering relay models", async () => {
+    server = http.createServer((req, res) => {
+      if (req.url === "/models") {
+        res.writeHead(301, { Location: "/v1/models" });
+        res.end();
+        return;
+      }
+      if (req.url === "/v1/models") {
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ data: [{ id: "redirected-model" }] }));
+        return;
+      }
+      res.writeHead(404);
+      res.end();
+    });
+    await listen();
+    const rootUrl = baseUrl.replace(/\/v1$/, "");
+
+    const { discoverProviderModels } = await loadDiscovery();
+    const result = await discoverProviderModels(
+      "custom",
+      rootUrl,
+      "sk-actual-key",
+      undefined,
+    );
+
+    expect(result.status).toBe("ok");
+    expect(result.models).toEqual(["redirected-model"]);
+  });
+
   it("uses x-api-key + anthropic-version headers for anthropic", async () => {
     let receivedApiKey = "";
     let receivedVersion = "";
