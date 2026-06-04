@@ -72,6 +72,15 @@ function Setup({
     return "CUSTOM_API_KEY";
   }
 
+  function labelForCustomEndpoint(url: string): string {
+    try {
+      const parsed = new URL(url.trim());
+      return parsed.hostname || "OpenAI Compatible Endpoint";
+    } catch {
+      return "OpenAI Compatible Endpoint";
+    }
+  }
+
   async function handleContinue(): Promise<void> {
     if (provider.needsKey && !apiKey.trim()) {
       setError(t("setup.missingApiKey"));
@@ -91,6 +100,12 @@ function Setup({
       } else if (isLocal && apiKey.trim()) {
         const envKey = resolveCustomEnvKey(baseUrl.trim());
         await window.qiqiclawAPI.setEnv(envKey, apiKey.trim());
+        await window.qiqiclawAPI.addCredentialPoolEntry(
+          "custom",
+          apiKey.trim(),
+          labelForCustomEndpoint(baseUrl),
+          baseUrl.trim(),
+        );
       }
 
       const configProvider = isLocal ? "custom" : provider.configProvider;
