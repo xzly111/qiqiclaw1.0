@@ -39,6 +39,11 @@ function groupModelsByProvider(
   return Array.from(groupMap.values());
 }
 
+function isCustomProvider(provider: string): boolean {
+  const clean = provider.trim().toLowerCase();
+  return clean === "custom" || clean.startsWith("custom:");
+}
+
 export function useModelConfig(profile?: string): UseModelConfigResult {
   const { t } = useI18n();
   const [currentModel, setCurrentModel] = useState("");
@@ -72,7 +77,7 @@ export function useModelConfig(profile?: string): UseModelConfigResult {
       // endpoint) would route the request to the wrong host.  Drop the
       // baseUrl whenever the entry isn't `custom`; the gateway falls back
       // to the provider's canonical URL.
-      const effectiveBaseUrl = provider === "custom" ? baseUrl : "";
+      const effectiveBaseUrl = isCustomProvider(provider) ? baseUrl : "";
       await window.qiqiclawAPI.setModelConfig(
         provider,
         model,

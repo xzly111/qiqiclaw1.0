@@ -660,14 +660,17 @@ function setupIPC(): void {
       }
       setModelConfig(provider, model, baseUrl, profile);
 
-      // Restart gateway when provider, model, or endpoint changes so it picks up new config
-      if (
-        isGatewayRunning() &&
-        (prev.provider !== provider ||
-          prev.model !== model ||
-          prev.baseUrl !== baseUrl)
-      ) {
-        restartGateway(profile);
+      // Restart gateway when provider, model, or endpoint changes so it picks up new config.
+      // Await readiness before returning to the renderer; otherwise a user can switch
+      // models and immediately send a message that races the old gateway/session.
+      const changed =
+        prev.provider !== provider ||
+        prev.model !== model ||
+        prev.baseUrl !== baseUrl;
+      if (changed && isGatewayRunning()) {
+        const restarted = await restartInstalledGateway(profile);
+        if (!restarted) restartGateway(profile);
+        await ensureLocalApiUsable(profile);
       }
 
       return true;

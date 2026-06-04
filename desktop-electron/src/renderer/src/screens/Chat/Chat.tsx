@@ -244,6 +244,20 @@ function Chat({
     setContextFolder(null);
   }, []);
 
+  const handleSelectModel = useCallback(
+    async (provider: string, model: string, baseUrl: string) => {
+      if (isLoading) {
+        window.qiqiclawAPI.abortChat();
+        setIsLoading(false);
+      }
+      await modelConfig.selectModel(provider, model, baseUrl);
+      setQiQiClawSessionId(null);
+      setToolProgress(null);
+      setUsage(null);
+    },
+    [isLoading, modelConfig],
+  );
+
   // Drag-and-drop: filter for dragenter events carrying files (suppresses
   // text-drag noise from the textarea autocomplete and other in-app drags).
   const eventHasFiles = useCallback((e: React.DragEvent): boolean => {
@@ -361,7 +375,7 @@ function Chat({
           modelGroups={modelConfig.modelGroups}
           displayModel={modelConfig.displayModel}
           onOpen={modelConfig.reload}
-          onSelectModel={modelConfig.selectModel}
+          onSelectModel={handleSelectModel}
         />
       </div>
       {dragActive && (
