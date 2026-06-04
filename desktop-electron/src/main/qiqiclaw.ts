@@ -488,6 +488,16 @@ function sendMessageViaApi(
       });
     }
   }
+  if (!_resumeSessionId && history && history.length > 0) {
+    const provider = mc.provider || "auto";
+    const model = mc.model || "deepseek-chat";
+    messages.unshift({
+      role: "system",
+      content:
+        `The active model for this request is ${model} from provider ${provider}. ` +
+        "Use this active model context for all following turns, and ignore any earlier conversation text that described a previous active model or provider.",
+    });
+  }
   const userContent = buildUserContent(message, attachments);
   messages.push({ role: "user", content: userContent });
 

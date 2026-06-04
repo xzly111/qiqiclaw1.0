@@ -10,7 +10,11 @@ interface ModelPickerProps {
   modelGroups: ModelGroup[];
   displayModel: string;
   onOpen: () => void;
-  onSelectModel: (provider: string, model: string, baseUrl: string) => void;
+  onSelectModel: (
+    provider: string,
+    model: string,
+    baseUrl: string,
+  ) => Promise<void> | void;
 }
 
 export const ModelPicker = memo(function ModelPicker({
@@ -24,6 +28,7 @@ export const ModelPicker = memo(function ModelPicker({
 }: ModelPickerProps): React.JSX.Element {
   const { t } = useI18n();
   const [isOpen, setIsOpen] = useState(false);
+  const [isSelecting, setIsSelecting] = useState(false);
   const [customInput, setCustomInput] = useState("");
   const pickerRef = useRef<HTMLDivElement>(null);
 
@@ -39,20 +44,31 @@ export const ModelPicker = memo(function ModelPicker({
   }, [isOpen]);
 
   function toggle(): void {
+    if (isSelecting) return;
     if (!isOpen) onOpen();
     setIsOpen((v) => !v);
   }
 
-  function select(provider: string, model: string, baseUrl: string): void {
-    onSelectModel(provider, model, baseUrl);
-    setIsOpen(false);
-    setCustomInput("");
+  async function select(
+    provider: string,
+    model: string,
+    baseUrl: string,
+  ): Promise<void> {
+    if (isSelecting) return;
+    setIsSelecting(true);
+    try {
+      await onSelectModel(provider, model, baseUrl);
+      setIsOpen(false);
+      setCustomInput("");
+    } finally {
+      setIsSelecting(false);
+    }
   }
 
   function submitCustom(): void {
     const model = customInput.trim();
     if (!model) return;
-    select(
+    void select(
       currentProvider === "auto" ? "auto" : currentProvider,
       model,
       currentBaseUrl,
@@ -61,7 +77,11 @@ export const ModelPicker = memo(function ModelPicker({
 
   return (
     <div className="chat-model-bar" ref={pickerRef}>
-      <button className="chat-model-trigger" onClick={toggle}>
+      <button
+        className="chat-model-trigger"
+        onClick={toggle}
+        disabled={isSelecting}
+      >
         <span className="chat-model-trigger-text">
           <span className="chat-model-name">{displayModel}</span>
           {currentProvider === "custom" && currentBaseUrl && (
@@ -85,7 +105,8 @@ export const ModelPicker = memo(function ModelPicker({
                   <button
                     key={`${m.provider}:${m.model}`}
                     className={`chat-model-option ${active ? "active" : ""}`}
-                    onClick={() => select(m.provider, m.model, m.baseUrl)}
+                    onClick={() => void select(m.provider, m.model, m.baseUrl)}
+                    disabled={isSelecting}
                   >
                     <span className="chat-model-option-label">{m.label}</span>
                     <span className="chat-model-option-id">{m.model}</span>
@@ -106,6 +127,7 @@ export const ModelPicker = memo(function ModelPicker({
                 onKeyDown={(e) => {
                   if (e.key === "Enter") submitCustom();
                 }}
+                disabled={isSelecting}
                 placeholder={t("chat.typeModelName")}
               />
             </div>

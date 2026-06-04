@@ -42,6 +42,7 @@ function Chat({
 }: ChatProps): React.JSX.Element {
   const { t } = useI18n();
   const [isLoading, setIsLoading] = useState(false);
+  const [isSwitchingModel, setIsSwitchingModel] = useState(false);
   const [qiqiclawSessionId, setQiQiClawSessionId] = useState<string | null>(null);
   const [toolProgress, setToolProgress] = useState<string | null>(null);
   const [usage, setUsage] = useState<UsageState | null>(null);
@@ -207,7 +208,7 @@ function Chat({
 
   // Drain queued messages one at a time when the agent finishes.
   useEffect(() => {
-    if (isLoading) return;
+    if (isLoading || isSwitchingModel) return;
     const next = queueRef.current.shift();
     if (!next) return;
     setQueuedCount(queueRef.current.length);
@@ -217,10 +218,11 @@ function Chat({
       queueRef.current.unshift(next);
       setQueuedCount(queueRef.current.length);
     });
-  }, [isLoading]);
+  }, [isLoading, isSwitchingModel]);
 
   const handleSubmitOrQueue = useCallback(
     (text: string, attachments: Attachment[]) => {
+      if (isSwitchingModel) return;
       if (isLoading) {
         queueRef.current.push({ text, attachments });
         setQueuedCount(queueRef.current.length);
@@ -228,7 +230,7 @@ function Chat({
       }
       void handleSendRef.current(text, attachments);
     },
-    [isLoading],
+    [isLoading, isSwitchingModel],
   );
 
   const handleSuggestion = useCallback((text: string) => {
@@ -246,16 +248,24 @@ function Chat({
 
   const handleSelectModel = useCallback(
     async (provider: string, model: string, baseUrl: string) => {
-      if (isLoading) {
-        window.qiqiclawAPI.abortChat();
-        setIsLoading(false);
+      if (isSwitchingModel) return;
+      setIsSwitchingModel(true);
+      try {
+        if (isLoading) {
+          window.qiqiclawAPI.abortChat();
+          setIsLoading(false);
+        }
+        queueRef.current = [];
+        setQueuedCount(0);
+        await modelConfig.selectModel(provider, model, baseUrl);
+        setQiQiClawSessionId(null);
+        setToolProgress(null);
+        setUsage(null);
+      } finally {
+        setIsSwitchingModel(false);
       }
-      await modelConfig.selectModel(provider, model, baseUrl);
-      setQiQiClawSessionId(null);
-      setToolProgress(null);
-      setUsage(null);
     },
-    [isLoading, modelConfig],
+    [isLoading, isSwitchingModel, modelConfig],
   );
 
   // Drag-and-drop: filter for dragenter events carrying files (suppresses
@@ -361,6 +371,7 @@ function Chat({
         <ChatInput
           ref={chatInputRef}
           isLoading={isLoading}
+          isDisabled={isSwitchingModel}
           hasSession={!!qiqiclawSessionId}
           sessionId={qiqiclawSessionId}
           remoteMode={remoteMode}

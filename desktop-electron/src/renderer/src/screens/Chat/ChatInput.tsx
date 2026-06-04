@@ -30,6 +30,7 @@ export interface ChatInputHandle {
 
 interface ChatInputProps {
   isLoading: boolean;
+  isDisabled?: boolean;
   hasSession: boolean;
   sessionId?: string | null;
   remoteMode?: boolean;
@@ -42,6 +43,7 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(
   function ChatInput(
     {
       isLoading,
+      isDisabled = false,
       hasSession,
       sessionId,
       remoteMode,
@@ -210,6 +212,7 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(
     }
 
     function handleSend(): void {
+      if (isDisabled) return;
       const text = input.trim();
       const hasPayload = text.length > 0 || attachments.length > 0;
       if (!hasPayload) return;
@@ -220,6 +223,7 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(
     }
 
     function handleQuickAsk(): void {
+      if (isDisabled) return;
       const text = input.trim();
       if (!text) return;
       const sendAttachments = attachments;
@@ -228,6 +232,7 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(
     }
 
     function handleSlashSelect(cmd: SlashCommand): void {
+      if (isDisabled) return;
       setSlashMenuOpen(false);
       // Local / info commands dispatch immediately — let parent route through onSubmit
       if (cmd.local || cmd.category === "info") {
@@ -264,6 +269,7 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(
     }
 
     function handleKeyDown(e: React.KeyboardEvent<HTMLTextAreaElement>): void {
+      if (isDisabled) return;
       if (isImeComposing(e)) return;
 
       // Slash menu keyboard navigation
@@ -340,7 +346,8 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(
       setAttachmentError(null);
     }
 
-    const canSend = input.trim().length > 0 || attachments.length > 0;
+    const canSend =
+      !isDisabled && (input.trim().length > 0 || attachments.length > 0);
 
     return (
       <>
@@ -394,7 +401,7 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(
           <button
             className="chat-attach-btn"
             onClick={() => fileInputRef.current?.click()}
-            disabled={isLoading}
+            disabled={isLoading || isDisabled}
             title={t("chat.attach")}
             aria-label={t("chat.attach")}
             type="button"
@@ -409,6 +416,7 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(
             onChange={handleInputChange}
             onKeyDown={handleKeyDown}
             onPaste={handlePaste}
+            disabled={isDisabled}
             rows={1}
             autoFocus
           />
@@ -426,6 +434,7 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(
                 <button
                   className="chat-btw-btn"
                   onClick={handleQuickAsk}
+                  disabled={isDisabled}
                   title={t("chat.quickAskTitle")}
                 >
                   💭
