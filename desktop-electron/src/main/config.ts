@@ -678,8 +678,8 @@ function pickAutoApiKeyForCustomProvider(
   profile?: string,
 ): string | null {
   if (provider !== "custom" || !baseUrl) return null;
-  const poolKey = pickCredentialPoolApiKeyForBaseUrl(baseUrl, profile);
-  if (poolKey) return poolKey;
+  const poolEntry = findCredentialPoolEntryForBaseUrl(baseUrl, profile);
+  if (poolEntry?.apiKey) return poolEntry.apiKey;
   const envKey = expectedEnvKeyForModel(provider, baseUrl);
   if (!envKey) return null;
   const env = readEnv(profile);
@@ -689,21 +689,51 @@ function pickAutoApiKeyForCustomProvider(
   return trimmed || null;
 }
 
-function pickCredentialPoolApiKeyForBaseUrl(
+function baseUrlAliases(raw: string): string[] {
+  const trimmed = (raw || "").trim().replace(/\/+$/, "");
+  const normalised = normalizeOpenAICompatibleBaseUrl(trimmed);
+  const aliases = [trimmed, normalised];
+  try {
+    const parsed = new URL(normalised || trimmed);
+    const path = parsed.pathname.replace(/\/+$/, "");
+    if (path.toLowerCase() === "/v1") {
+      parsed.pathname = "/";
+      parsed.search = "";
+      parsed.hash = "";
+      aliases.push(parsed.toString().replace(/\/+$/, ""));
+    }
+  } catch {
+    /* best effort */
+  }
+  return Array.from(new Set(aliases.filter(Boolean)));
+}
+
+function findCredentialPoolEntryForBaseUrl(
   baseUrl: string,
   profile?: string,
-): string | null {
-  const target = normalizeBaseUrlForCompare(baseUrl);
-  if (!target) return null;
+): { apiKey: string; label: string; baseUrl: string } | null {
+  const targets = new Set(
+    baseUrlAliases(baseUrl).map((alias) => normalizeBaseUrlForCompare(alias)),
+  );
+  if (targets.size === 0) return null;
   const pool = getCredentialPool(profile);
   for (const entries of Object.values(pool)) {
     for (const entry of entries || []) {
-      if (normalizeBaseUrlForCompare(entry.base_url || "") !== target) continue;
+      const entryAliases = baseUrlAliases(entry.base_url || "").map((alias) =>
+        normalizeBaseUrlForCompare(alias),
+      );
+      if (!entryAliases.some((alias) => targets.has(alias))) continue;
       const token =
         (entry.access_token || "").trim() ||
         (entry.api_key || "").trim() ||
         (entry.key || "").trim();
-      if (token) return token;
+      if (token) {
+        return {
+          apiKey: token,
+          label: (entry.label || "").trim(),
+          baseUrl: normalizeOpenAICompatibleBaseUrl(entry.base_url || baseUrl),
+        };
+      }
     }
   }
   return null;
@@ -854,16 +884,21 @@ export function setModelConfig(
     content = content.replace(streamingRegex, "$1true");
   }
 
+  const matchedPoolEntry =
+    backendProvider === "custom" && effectiveBaseUrl
+      ? findCredentialPoolEntryForBaseUrl(effectiveBaseUrl, profile)
+      : null;
   if (
     backendProvider === "custom" &&
     effectiveBaseUrl &&
-    customProvidersHasBaseUrl(content, effectiveBaseUrl)
+    (matchedPoolEntry || customProvidersHasBaseUrl(content, effectiveBaseUrl))
   ) {
-    const displayName = labelForCustomProvider(effectiveBaseUrl);
+    const displayName =
+      matchedPoolEntry?.label || labelForCustomProvider(effectiveBaseUrl);
     content = upsertCustomProvidersEntry(content, {
       name: displayName,
       baseUrl: effectiveBaseUrl,
-      apiKey: autoApiKey || undefined,
+      apiKey: matchedPoolEntry?.apiKey || autoApiKey || undefined,
       model: model || undefined,
     });
   }
@@ -1506,8 +1541,10 @@ function itemBaseUrl(item: string): string {
 }
 
 function customProvidersHasBaseUrl(content: string, baseUrl: string): boolean {
-  const target = normalizeBaseUrlForCompare(baseUrl);
-  if (!target) return false;
+  const targets = new Set(
+    baseUrlAliases(baseUrl).map((alias) => normalizeBaseUrlForCompare(alias)),
+  );
+  if (targets.size === 0) return false;
   const blockRe = /^custom_providers:[^\S\r\n]*\r?\n/m;
   const blockMatch = content.match(blockRe);
   if (!blockMatch || blockMatch.index === undefined) return false;
@@ -1520,7 +1557,10 @@ function customProvidersHasBaseUrl(content: string, baseUrl: string): boolean {
   const itemRe = /(^-\s+.*(?:\n(?!-\s|\S).*)*)/gm;
   let match: RegExpExecArray | null;
   while ((match = itemRe.exec(body))) {
-    if (normalizeBaseUrlForCompare(itemBaseUrl(match[0])) === target) {
+    const entryAliases = baseUrlAliases(itemBaseUrl(match[0])).map((alias) =>
+      normalizeBaseUrlForCompare(alias),
+    );
+    if (entryAliases.some((alias) => targets.has(alias))) {
       return true;
     }
   }

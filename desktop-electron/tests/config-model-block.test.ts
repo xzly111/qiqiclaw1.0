@@ -331,6 +331,53 @@ describe("setModelConfig — scoped to model: block", () => {
     expect(config).toContain('"claude-opus-4-8": {}');
   });
 
+  it("matches legacy custom credential pools whose base_url omits /v1", async () => {
+    writeFileSync(
+      join(TEST_DIR, "auth.json"),
+      JSON.stringify(
+        {
+          version: 1,
+          credential_pool: {
+            "custom:oneapi.hk": [
+              {
+                id: "legacy1",
+                label: "OneAPI Legacy",
+                auth_type: "api_key",
+                priority: 0,
+                source: "manual",
+                access_token: "sk-relay-legacy",
+                base_url: "https://oneapi.hk",
+                request_count: 0,
+              },
+            ],
+          },
+        },
+        null,
+        2,
+      ),
+    );
+    writeFileSync(
+      join(TEST_DIR, "config.yaml"),
+      [
+        "model:",
+        '  provider: "custom"',
+        '  default: "gpt-5.5"',
+        '  base_url: "https://oneapi.hk/v1"',
+        "",
+      ].join("\n"),
+    );
+
+    const { setModelConfig } = await importConfigWithHome(TEST_DIR);
+    setModelConfig("custom", "claude-opus-4-8", "https://oneapi.hk/v1");
+
+    const config = readFileSync(join(TEST_DIR, "config.yaml"), "utf-8");
+    expect(config).toContain('api_key: "sk-relay-legacy"');
+    expect(config).toContain("custom_providers:");
+    expect(config).toContain('- name: "OneAPI Legacy"');
+    expect(config).toContain('base_url: "https://oneapi.hk/v1"');
+    expect(config).toContain('model: "claude-opus-4-8"');
+  });
+
   it("creates the file under the profile directory for a named profile", async () => {
     const profileDir = join(TEST_DIR, "profiles", "work");
     const configFile = join(profileDir, "config.yaml");
