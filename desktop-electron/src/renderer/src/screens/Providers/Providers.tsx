@@ -68,6 +68,7 @@ function Providers({
     Record<string, Array<CredentialPoolEntry>>
   >({});
   const [poolProvider, setPoolProvider] = useState("");
+  const [poolNewBaseUrl, setPoolNewBaseUrl] = useState("");
   const [poolNewKey, setPoolNewKey] = useState("");
   const [poolNewLabel, setPoolNewLabel] = useState("");
 
@@ -90,7 +91,7 @@ function Providers({
     const [envData, mc, pool] = await Promise.all([
       window.qiqiclawAPI.getEnv(profile),
       window.qiqiclawAPI.getModelConfig(profile),
-      window.qiqiclawAPI.getCredentialPool(),
+      window.qiqiclawAPI.getCredentialPool(profile),
     ]);
     setEnv(envData);
     setModelProvider(mc.provider);
@@ -233,20 +234,28 @@ function Providers({
 
   async function handleAddPoolKey(): Promise<void> {
     if (!poolProvider || !poolNewKey.trim()) return;
+    if (poolProvider === "custom" && !poolNewBaseUrl.trim()) {
+      setModelSaveError("Base URL is required for OpenAI-compatible credential pools.");
+      return;
+    }
+    setModelSaveError("");
     // Use the main-process helper which constructs the canonical
     // engine schema — `{id, label, auth_type, priority, source,
     // access_token, base_url, request_count}` — so the entry is
     // actually readable by the gateway's credential resolver. The
     // previous code wrote `{key, label}` which the engine couldn't
     // parse (issue #367).
-    const updated = await window.qiqiclawAPI.addCredentialPoolEntry(
+    await window.qiqiclawAPI.addCredentialPoolEntry(
       poolProvider,
       poolNewKey.trim(),
       poolNewLabel.trim(),
+      poolProvider === "custom" ? poolNewBaseUrl.trim() : undefined,
+      profile,
     );
-    setCredPool((prev) => ({ ...prev, [poolProvider]: updated }));
+    setCredPool(await window.qiqiclawAPI.getCredentialPool(profile));
     setPoolNewKey("");
     setPoolNewLabel("");
+    if (poolProvider === "custom") setPoolNewBaseUrl("");
   }
 
   async function handleRemovePoolKey(
@@ -457,8 +466,11 @@ function Providers({
             <select
               className="input"
               value={poolProvider}
-              onChange={(e) => setPoolProvider(e.target.value)}
-              style={{ width: 140 }}
+              onChange={(e) => {
+                setPoolProvider(e.target.value);
+                setModelSaveError("");
+              }}
+              style={{ width: 190 }}
             >
               <option value="">{t("common.provider")}</option>
               {CREDENTIAL_POOL_PROVIDERS.map((p) => (
@@ -467,6 +479,16 @@ function Providers({
                 </option>
               ))}
             </select>
+            {poolProvider === "custom" && (
+              <input
+                className="input"
+                type="text"
+                value={poolNewBaseUrl}
+                onChange={(e) => setPoolNewBaseUrl(e.target.value)}
+                placeholder={t("settings.modelBaseUrlPlaceholder")}
+                style={{ flex: 1, minWidth: 220 }}
+              />
+            )}
             <input
               className="input"
               type="password"
@@ -488,7 +510,11 @@ function Providers({
             <button
               className="btn btn-primary btn-sm"
               onClick={handleAddPoolKey}
-              disabled={!poolProvider || !poolNewKey.trim()}
+              disabled={
+                !poolProvider ||
+                !poolNewKey.trim() ||
+                (poolProvider === "custom" && !poolNewBaseUrl.trim())
+              }
             >
               {t("settings.add")}
             </button>
@@ -529,6 +555,11 @@ function Providers({
                             ? `${secret.slice(0, 8)}...${secret.slice(-4)}`
                             : t("settings.empty")}
                         </span>
+                        {entry.base_url && (
+                          <span className="settings-pool-key">
+                            {entry.base_url}
+                          </span>
+                        )}
                         <button
                           className="btn-ghost"
                           style={{ color: "var(--error)", fontSize: 11 }}

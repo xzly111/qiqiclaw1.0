@@ -28,7 +28,7 @@ function Setup({
   const [showKey, setShowKey] = useState(false);
 
   const provider = PROVIDERS.setup.find((p) => p.id === selectedProvider)!;
-  const isLocal = selectedProvider === "local";
+  const isLocal = selectedProvider === "custom";
 
   function applyLocalPreset(presetBaseUrl: string): void {
     setBaseUrl(presetBaseUrl);

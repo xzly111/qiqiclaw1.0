@@ -285,6 +285,46 @@ describe("model-discovery", () => {
     expect(receivedAuth).toBe(""); // confirms the canonical URL was used, not our test server
   });
 
+  it("uses a matching credential-pool key for custom base_url discovery", async () => {
+    let receivedAuth = "";
+    server = http.createServer((req, res) => {
+      receivedAuth = String(req.headers["authorization"] || "");
+      res.writeHead(200, { "Content-Type": "application/json" });
+      res.end(
+        JSON.stringify({
+          data: [{ id: "relay-model-a" }, { id: "relay-model-b" }],
+        }),
+      );
+    });
+    await listen();
+    writeFileSync(
+      join(testHome, "auth.json"),
+      JSON.stringify({
+        credential_pool: {
+          "custom:relay": [
+            {
+              auth_type: "api_key",
+              access_token: "sk-from-pool",
+              base_url: baseUrl,
+            },
+          ],
+        },
+      }),
+    );
+
+    const { discoverProviderModels } = await loadDiscovery();
+    const result = await discoverProviderModels(
+      "custom",
+      baseUrl,
+      undefined,
+      undefined,
+    );
+
+    expect(receivedAuth).toBe("Bearer sk-from-pool");
+    expect(result.status).toBe("ok");
+    expect(result.models).toEqual(["relay-model-a", "relay-model-b"]);
+  });
+
   // Issue #367 — Nous Portal model discovery routes through the
   // OAuth path (provider_model_ids via Python) AND enriches the
   // result with a `freeModels` subset parsed from the live catalog

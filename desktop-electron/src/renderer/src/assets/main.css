@@ -2815,6 +2815,24 @@ body {
   white-space: nowrap;
 }
 
+.chat-model-trigger-text {
+  display: flex;
+  min-width: 0;
+  max-width: min(360px, 60vw);
+  flex-direction: column;
+  align-items: flex-start;
+  line-height: 1.2;
+}
+
+.chat-model-base-url {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--text-tertiary);
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .chat-model-dropdown {
   position: absolute;
   bottom: 100%;

@@ -520,6 +520,7 @@ interface QiQiClawAPI {
     provider: string,
     apiKey: string,
     label: string,
+    baseUrl?: string,
     profile?: string,
   ) => Promise<Array<CredentialPoolEntry>>;
 

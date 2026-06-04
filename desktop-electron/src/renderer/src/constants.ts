@@ -203,9 +203,9 @@ export const PROVIDERS = {
       needsKey: false,
     },
     {
-      id: "local",
-      name: "constants.localName",
-      desc: "constants.localDesc",
+      id: "custom",
+      name: "constants.customOpenAICompatibleName",
+      desc: "constants.customHint",
       tag: "constants.localTag",
       envKey: "",
       url: "",
@@ -218,6 +218,7 @@ export const PROVIDERS = {
 };
 
 export const CREDENTIAL_POOL_PROVIDERS = [
+  { value: "custom", label: "constants.customOpenAICompatibleName" },
   { value: "openrouter", label: "constants.openrouterName" },
   { value: "lmstudio", label: "LM Studio" },
   { value: "anthropic", label: "constants.anthropicName" },

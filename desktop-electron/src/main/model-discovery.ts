@@ -17,7 +17,7 @@ import { URL } from "url";
 import { execFile } from "child_process";
 import { existsSync, readFileSync } from "fs";
 import { join } from "path";
-import { readEnv } from "./config";
+import { getCredentialPool, readEnv } from "./config";
 import { profileHome } from "./utils";
 import {
   expectedEnvKeyForModel,
@@ -280,6 +280,27 @@ function envApiKeyFor(
   return (env[envKey] || "").trim().replace(/^["']|["']$/g, "");
 }
 
+function poolApiKeyForBaseUrl(
+  baseUrl: string,
+  profile: string | undefined,
+): string {
+  const normalizedBase = baseUrl.trim().replace(/\/+$/, "");
+  if (!normalizedBase) return "";
+  const pool = getCredentialPool(profile);
+  for (const entries of Object.values(pool)) {
+    for (const entry of entries || []) {
+      const entryBase = (entry.base_url || "").trim().replace(/\/+$/, "");
+      if (entryBase !== normalizedBase) continue;
+      const token =
+        (entry.access_token || "").trim() ||
+        (entry.api_key || "").trim() ||
+        (entry.key || "").trim();
+      if (token) return token;
+    }
+  }
+  return "";
+}
+
 interface DiscoveryRawResponse {
   data?: Array<{ id?: string }>;
   models?: Array<{ id?: string; name?: string }>;
@@ -460,7 +481,8 @@ export async function discoverProviderModels(
 
   const apiKey =
     (apiKeyOverride || "").trim() ||
-    envApiKeyFor(backendProvider, baseUrl, profile);
+    envApiKeyFor(backendProvider, baseUrl, profile) ||
+    poolApiKeyForBaseUrl(baseUrl, profile);
   if (!apiKey) return { models: [], status: "no-key", cached: false };
 
   const url = buildUrl(baseUrl);

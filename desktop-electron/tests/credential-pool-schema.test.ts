@@ -103,6 +103,27 @@ describe("addCredentialPoolEntry", () => {
     expect(entries[0].base_url).toBe("");
   });
 
+  it("registers OpenAI-compatible custom pools with base_url", async () => {
+    const { addCredentialPoolEntry, getCredentialPool } =
+      await freshConfig(TEST_DIR);
+    const entries = addCredentialPoolEntry(
+      "custom",
+      "sk-proxy",
+      "Proxy One",
+      "https://proxy.example.com/v1",
+    );
+
+    expect(entries[0].base_url).toBe("https://proxy.example.com/v1");
+    const pool = getCredentialPool();
+    expect(pool["custom:proxy-one"]?.[0]?.access_token).toBe("sk-proxy");
+
+    const config = readFileSync(join(TEST_DIR, "config.yaml"), "utf-8");
+    expect(config).toContain("providers:");
+    expect(config).toContain("proxy-one:");
+    expect(config).toContain('name: "Proxy One"');
+    expect(config).toContain('base_url: "https://proxy.example.com/v1"');
+  });
+
   it("defaults the label when omitted", async () => {
     const { addCredentialPoolEntry } = await freshConfig(TEST_DIR);
     const entries = addCredentialPoolEntry("nous", "sk-1", "");

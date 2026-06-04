@@ -631,6 +631,7 @@ const qiqiclawAPI = {
     provider: string,
     apiKey: string,
     label: string,
+    baseUrl?: string,
     profile?: string,
   ): Promise<Array<CredentialPoolEntry>> =>
     ipcRenderer.invoke(
@@ -638,6 +639,7 @@ const qiqiclawAPI = {
       provider,
       apiKey,
       label,
+      baseUrl,
       profile,
     ),
 

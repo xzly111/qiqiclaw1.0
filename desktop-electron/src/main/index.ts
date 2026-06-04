@@ -1315,9 +1315,10 @@ function setupIPC(): void {
       provider: string,
       apiKey: string,
       label: string,
+      baseUrl?: string,
       profile?: string,
     ) => {
-      return addCredentialPoolEntry(provider, apiKey, label, profile);
+      return addCredentialPoolEntry(provider, apiKey, label, baseUrl, profile);
     },
   );
 

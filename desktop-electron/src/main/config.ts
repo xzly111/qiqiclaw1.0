@@ -1249,8 +1249,9 @@ export function buildCredentialPoolEntry(
   apiKey: string,
   label: string,
   existingEntries: CredentialEntry[] = [],
+  baseUrl = "",
 ): CredentialEntry {
-  const baseUrl = canonicalProviderBaseUrl(provider) || "";
+  const entryBaseUrl = baseUrl.trim() || canonicalProviderBaseUrl(provider) || "";
   // Next priority — pool entries are sorted ascending, so a new entry
   // appended at the end gets the highest priority value.
   const nextPriority =
@@ -1265,7 +1266,7 @@ export function buildCredentialPoolEntry(
     priority: nextPriority,
     source: "manual",
     access_token: apiKey.trim(),
-    base_url: baseUrl,
+    base_url: entryBaseUrl,
     request_count: 0,
   };
 }
@@ -1290,13 +1291,95 @@ export function addCredentialPoolEntry(
   provider: string,
   apiKey: string,
   label: string,
+  baseUrl?: string,
   profile?: string,
 ): CredentialEntry[] {
-  const existing = getCredentialPool(profile)[provider] || [];
-  const entry = buildCredentialPoolEntry(provider, apiKey, label, existing);
+  const cleanProvider = provider.trim().toLowerCase();
+  const cleanBaseUrl = (baseUrl || "").trim().replace(/\/+$/, "");
+  const poolProvider =
+    cleanProvider === "custom"
+      ? ensureCustomProviderForPool(cleanBaseUrl, label, profile)
+      : cleanProvider;
+  const existing = getCredentialPool(profile)[poolProvider] || [];
+  const entry = buildCredentialPoolEntry(
+    poolProvider,
+    apiKey,
+    label,
+    existing,
+    cleanBaseUrl,
+  );
   const next = [...existing, entry];
-  setCredentialPool(provider, next, profile);
+  setCredentialPool(poolProvider, next, profile);
   return next;
+}
+
+function ensureCustomProviderForPool(
+  baseUrl: string,
+  label: string,
+  profile?: string,
+): string {
+  if (!baseUrl) {
+    throw new Error("Base URL is required for OpenAI-compatible credential pools.");
+  }
+  let parsed: URL;
+  try {
+    parsed = new URL(baseUrl);
+  } catch {
+    throw new Error("Base URL must be a valid URL.");
+  }
+  const displayName =
+    label.trim() || parsed.hostname || "OpenAI Compatible Endpoint";
+  const poolName = displayName.trim().toLowerCase().replace(/\s+/g, "-");
+  const providerKey = poolName.replace(/[^a-z0-9_-]+/g, "_") || "custom";
+  const { configFile } = profilePaths(profile);
+  let content = existsSync(configFile) ? readFileSync(configFile, "utf-8") : "";
+  content = upsertProvidersEntry(content, providerKey, {
+    name: displayName,
+    base_url: baseUrl,
+  });
+  safeWriteFile(configFile, content);
+  return `custom:${poolName}`;
+}
+
+function yamlQuote(value: string): string {
+  return `"${value.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
+}
+
+function upsertProvidersEntry(
+  content: string,
+  providerKey: string,
+  fields: Record<string, string>,
+): string {
+  const entryLines = [
+    `  ${providerKey}:`,
+    ...Object.entries(fields).map(([key, value]) => `    ${key}: ${yamlQuote(value)}`),
+  ];
+  const entry = `${entryLines.join("\n")}\n`;
+  const providersRe = /^providers:[^\S\r\n]*\r?\n/m;
+  const providersMatch = content.match(providersRe);
+  if (!providersMatch || providersMatch.index === undefined) {
+    const sep = content === "" || content.endsWith("\n") ? "" : "\n";
+    return `${content}${sep}providers:\n${entry}`;
+  }
+
+  const bodyStart = providersMatch.index + providersMatch[0].length;
+  const after = content.slice(bodyStart);
+  const nextTop = after.match(/^\S/m);
+  const bodyEnd = nextTop ? bodyStart + nextTop.index! : content.length;
+  const body = content.slice(bodyStart, bodyEnd);
+  const entryRe = new RegExp(
+    `^  ${escapeRegex(providerKey)}:[^\\n]*(?:\\n(?:    .*|\\s*)?)*`,
+    "m",
+  );
+  const existing = body.match(entryRe);
+  if (existing && existing.index !== undefined) {
+    return (
+      content.slice(0, bodyStart + existing.index) +
+      entry +
+      content.slice(bodyStart + existing.index + existing[0].length)
+    );
+  }
+  return content.slice(0, bodyStart) + entry + content.slice(bodyStart);
 }
 
 /**
