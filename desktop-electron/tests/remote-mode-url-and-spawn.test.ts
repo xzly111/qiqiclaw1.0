@@ -89,6 +89,7 @@ vi.mock("child_process", async () => {
 
 import {
   coerceQiqiclawGatewayUrl,
+  normaliseOpenAICompatBaseUrl,
   normaliseRemoteUrl,
   startGateway,
   restartGateway,
@@ -155,6 +156,26 @@ describe("normaliseRemoteUrl", () => {
     expect(normaliseRemoteUrl("")).toBe("");
     // @ts-expect-error — defending against the undefined case
     expect(normaliseRemoteUrl(undefined)).toBe("");
+  });
+});
+
+describe("normaliseOpenAICompatBaseUrl", () => {
+  it("adds /v1 for OpenAI-compatible relay root URLs", () => {
+    expect(normaliseOpenAICompatBaseUrl("https://oneapi.hk")).toBe(
+      "https://oneapi.hk/v1",
+    );
+    expect(normaliseOpenAICompatBaseUrl("https://oneapi.hk/")).toBe(
+      "https://oneapi.hk/v1",
+    );
+  });
+
+  it("does not duplicate /v1 or rewrite provider path prefixes", () => {
+    expect(normaliseOpenAICompatBaseUrl("https://oneapi.hk/v1")).toBe(
+      "https://oneapi.hk/v1",
+    );
+    expect(
+      normaliseOpenAICompatBaseUrl("https://openrouter.ai/api/v1"),
+    ).toBe("https://openrouter.ai/api/v1");
   });
 });
 

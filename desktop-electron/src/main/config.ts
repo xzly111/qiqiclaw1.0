@@ -678,6 +678,8 @@ function pickAutoApiKeyForCustomProvider(
   profile?: string,
 ): string | null {
   if (provider !== "custom" || !baseUrl) return null;
+  const poolKey = pickCredentialPoolApiKeyForBaseUrl(baseUrl, profile);
+  if (poolKey) return poolKey;
   const envKey = expectedEnvKeyForModel(provider, baseUrl);
   if (!envKey) return null;
   const env = readEnv(profile);
@@ -685,6 +687,26 @@ function pickAutoApiKeyForCustomProvider(
   if (!raw) return null;
   const trimmed = raw.trim().replace(/^["']|["']$/g, "");
   return trimmed || null;
+}
+
+function pickCredentialPoolApiKeyForBaseUrl(
+  baseUrl: string,
+  profile?: string,
+): string | null {
+  const target = normalizeBaseUrlForCompare(baseUrl);
+  if (!target) return null;
+  const pool = getCredentialPool(profile);
+  for (const entries of Object.values(pool)) {
+    for (const entry of entries || []) {
+      if (normalizeBaseUrlForCompare(entry.base_url || "") !== target) continue;
+      const token =
+        (entry.access_token || "").trim() ||
+        (entry.api_key || "").trim() ||
+        (entry.key || "").trim();
+      if (token) return token;
+    }
+  }
+  return null;
 }
 
 /**
@@ -750,8 +772,12 @@ export function setModelConfig(
   // host while still sending the new provider's key, producing a 401
   // from OpenAI carrying e.g. a DeepSeek key. See issue analysis in
   // PR description.
+  const requestedBaseUrl =
+    backendProvider === "custom"
+      ? normalizeOpenAICompatibleBaseUrl(baseUrl)
+      : baseUrl;
   const effectiveBaseUrl =
-    baseUrl || canonicalProviderBaseUrl(backendProvider) || "";
+    requestedBaseUrl || canonicalProviderBaseUrl(backendProvider) || "";
   if (effectiveBaseUrl) {
     content = upsertBlockChild(content, "model", "base_url", effectiveBaseUrl);
   }
@@ -762,7 +788,7 @@ export function setModelConfig(
   // not be touched.
   const autoApiKey = pickAutoApiKeyForCustomProvider(
     backendProvider,
-    baseUrl,
+    requestedBaseUrl,
     profile,
   );
   const body = findModelBlockBody(content);
@@ -826,6 +852,20 @@ export function setModelConfig(
   const streamingRegex = /^(\s*streaming:\s*)(\S+)/m;
   if (streamingRegex.test(content)) {
     content = content.replace(streamingRegex, "$1true");
+  }
+
+  if (
+    backendProvider === "custom" &&
+    effectiveBaseUrl &&
+    customProvidersHasBaseUrl(content, effectiveBaseUrl)
+  ) {
+    const displayName = labelForCustomProvider(effectiveBaseUrl);
+    content = upsertCustomProvidersEntry(content, {
+      name: displayName,
+      baseUrl: effectiveBaseUrl,
+      apiKey: autoApiKey || undefined,
+      model: model || undefined,
+    });
   }
 
   safeWriteFile(configFile, content);
@@ -1295,10 +1335,13 @@ export function addCredentialPoolEntry(
   profile?: string,
 ): CredentialEntry[] {
   const cleanProvider = provider.trim().toLowerCase();
-  const cleanBaseUrl = (baseUrl || "").trim().replace(/\/+$/, "");
+  const cleanBaseUrl =
+    cleanProvider === "custom"
+      ? normalizeOpenAICompatibleBaseUrl(baseUrl || "")
+      : (baseUrl || "").trim().replace(/\/+$/, "");
   const poolProvider =
     cleanProvider === "custom"
-      ? ensureCustomProviderForPool(cleanBaseUrl, label, profile)
+      ? ensureCustomProviderForPool(cleanBaseUrl, label, apiKey, profile)
       : cleanProvider;
   const existing = getCredentialPool(profile)[poolProvider] || [];
   const entry = buildCredentialPoolEntry(
@@ -1316,6 +1359,7 @@ export function addCredentialPoolEntry(
 function ensureCustomProviderForPool(
   baseUrl: string,
   label: string,
+  apiKey: string,
   profile?: string,
 ): string {
   if (!baseUrl) {
@@ -1336,13 +1380,188 @@ function ensureCustomProviderForPool(
   content = upsertProvidersEntry(content, providerKey, {
     name: displayName,
     base_url: baseUrl,
+    api_key: apiKey.trim(),
+  });
+  content = upsertCustomProvidersEntry(content, {
+    name: displayName,
+    baseUrl,
+    apiKey: apiKey.trim(),
   });
   safeWriteFile(configFile, content);
   return `custom:${poolName}`;
 }
 
+function labelForCustomProvider(baseUrl: string): string {
+  try {
+    const parsed = new URL(baseUrl);
+    return parsed.hostname || "OpenAI Compatible Endpoint";
+  } catch {
+    return "OpenAI Compatible Endpoint";
+  }
+}
+
+function normalizeOpenAICompatibleBaseUrl(baseUrl: string): string {
+  const trimmed = (baseUrl || "").trim().replace(/\/+$/, "");
+  if (!trimmed) return "";
+  try {
+    const parsed = new URL(trimmed);
+    const path = parsed.pathname.replace(/\/+$/, "");
+    if (!path || path === "/") {
+      parsed.pathname = "/v1";
+      parsed.search = "";
+      parsed.hash = "";
+      return parsed.toString().replace(/\/+$/, "");
+    }
+  } catch {
+    /* keep the original; validation happens at the call site */
+  }
+  return trimmed;
+}
+
+function normalizeBaseUrlForCompare(value: string): string {
+  return value.trim().replace(/\/+$/, "").toLowerCase();
+}
+
 function yamlQuote(value: string): string {
   return `"${value.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
+}
+
+function customProvidersEntryLines(entry: {
+  name: string;
+  baseUrl: string;
+  apiKey?: string;
+  model?: string;
+}): string[] {
+  const models =
+    entry.model && entry.model.trim()
+      ? [
+          "  models:",
+          `    ${yamlQuote(entry.model.trim())}: {}`,
+        ]
+      : [];
+  return [
+    `- name: ${yamlQuote(entry.name)}`,
+    `  base_url: ${yamlQuote(entry.baseUrl)}`,
+    ...(entry.apiKey ? [`  api_key: ${yamlQuote(entry.apiKey)}`] : []),
+    ...(entry.model ? [`  model: ${yamlQuote(entry.model)}`] : []),
+    ...models,
+  ];
+}
+
+function upsertCustomProviderItem(
+  item: string,
+  entry: { name: string; baseUrl: string; apiKey?: string; model?: string },
+): string {
+  let next = item;
+  if (!/^(?:-\s+|\s*)name:\s*.+$/m.test(next)) {
+    next = upsertYamlItemField(next, "name", entry.name);
+  }
+  next = upsertYamlItemField(next, "base_url", entry.baseUrl);
+  if (entry.apiKey) next = upsertYamlItemField(next, "api_key", entry.apiKey);
+  if (entry.model) {
+    next = upsertYamlItemField(next, "model", entry.model);
+    next = upsertYamlItemModel(next, entry.model);
+  }
+  return next;
+}
+
+function upsertYamlItemField(item: string, key: string, value: string): string {
+  const quoted = yamlQuote(value);
+  const re =
+    key === "name"
+      ? /^(?:-\s+|\s*)name:\s*.*$/m
+      : new RegExp(`^(\\s*)${escapeRegex(key)}:\\s*.*$`, "m");
+  if (key === "name" && re.test(item)) {
+    return item.replace(re, `- name: ${quoted}`);
+  }
+  if (re.test(item)) return item.replace(re, `$1${key}: ${quoted}`);
+  const lines = item.endsWith("\n") ? item.split("\n") : `${item}\n`.split("\n");
+  const insertAt = Math.min(1, Math.max(0, lines.length - 1));
+  lines.splice(insertAt, 0, `  ${key}: ${quoted}`);
+  return lines.join("\n");
+}
+
+function upsertYamlItemModel(item: string, model: string): string {
+  const quotedModel = yamlQuote(model);
+  const modelsHeader = /^(\s*)models:\s*$/m.exec(item);
+  if (!modelsHeader) {
+    return `${item.replace(/\n?$/, "\n")}  models:\n    ${quotedModel}: {}\n`;
+  }
+  const bodyStart = modelsHeader.index + modelsHeader[0].length;
+  const after = item.slice(bodyStart);
+  const nextSibling = after.match(/\n\s{2}\S/m);
+  const bodyEnd =
+    nextSibling && nextSibling.index !== undefined
+      ? bodyStart + nextSibling.index + 1
+      : item.length;
+  const body = item.slice(bodyStart, bodyEnd);
+  const modelRe = new RegExp(`^\\s{4}${escapeRegex(quotedModel)}:\\s*`, "m");
+  if (modelRe.test(body)) return item;
+  return `${item.slice(0, bodyEnd).replace(/\n?$/, "\n")}    ${quotedModel}: {}\n${item.slice(bodyEnd)}`;
+}
+
+function itemBaseUrl(item: string): string {
+  const match = item.match(/^\s*base_url:\s*(.+)$/m);
+  return match ? stripYamlQuotes(match[1]) : "";
+}
+
+function customProvidersHasBaseUrl(content: string, baseUrl: string): boolean {
+  const target = normalizeBaseUrlForCompare(baseUrl);
+  if (!target) return false;
+  const blockRe = /^custom_providers:[^\S\r\n]*\r?\n/m;
+  const blockMatch = content.match(blockRe);
+  if (!blockMatch || blockMatch.index === undefined) return false;
+
+  const bodyStart = blockMatch.index + blockMatch[0].length;
+  const after = content.slice(bodyStart);
+  const nextTop = after.match(/^(?!-\s)\S/m);
+  const bodyEnd = nextTop ? bodyStart + nextTop.index! : content.length;
+  const body = content.slice(bodyStart, bodyEnd);
+  const itemRe = /(^-\s+.*(?:\n(?!-\s|\S).*)*)/gm;
+  let match: RegExpExecArray | null;
+  while ((match = itemRe.exec(body))) {
+    if (normalizeBaseUrlForCompare(itemBaseUrl(match[0])) === target) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function upsertCustomProvidersEntry(
+  content: string,
+  entry: { name: string; baseUrl: string; apiKey?: string; model?: string },
+): string {
+  const blockRe = /^custom_providers:[^\S\r\n]*\r?\n/m;
+  const blockMatch = content.match(blockRe);
+  const newItem = `${customProvidersEntryLines(entry).join("\n")}\n`;
+  if (!blockMatch || blockMatch.index === undefined) {
+    const sep = content === "" || content.endsWith("\n") ? "" : "\n";
+    return `${content}${sep}custom_providers:\n${newItem}`;
+  }
+
+  const bodyStart = blockMatch.index + blockMatch[0].length;
+  const after = content.slice(bodyStart);
+  const nextTop = after.match(/^(?!-\s)\S/m);
+  const bodyEnd = nextTop ? bodyStart + nextTop.index! : content.length;
+  const body = content.slice(bodyStart, bodyEnd);
+  const itemRe = /(^-\s+.*(?:\n(?!-\s|\S).*)*)/gm;
+  let match: RegExpExecArray | null;
+  while ((match = itemRe.exec(body))) {
+    const item = match[0];
+    if (
+      normalizeBaseUrlForCompare(itemBaseUrl(item)) ===
+      normalizeBaseUrlForCompare(entry.baseUrl)
+    ) {
+      const replacement = upsertCustomProviderItem(item, entry);
+      return (
+        content.slice(0, bodyStart + match.index) +
+        replacement +
+        content.slice(bodyStart + match.index + item.length)
+      );
+    }
+  }
+
+  return content.slice(0, bodyStart) + newItem + content.slice(bodyStart);
 }
 
 function upsertProvidersEntry(

@@ -1,7 +1,15 @@
 import { EventEmitter } from "events";
 import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
 
-const { spawned, TEST_HOME, TEST_REPO, healthStatuses, apiRequests } = vi.hoisted(() => {
+const {
+  spawned,
+  TEST_HOME,
+  TEST_REPO,
+  healthStatuses,
+  apiRequests,
+  modelConfigRef,
+  credentialPoolRef,
+} = vi.hoisted(() => {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const path = require("path");
   // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -14,6 +22,8 @@ const { spawned, TEST_HOME, TEST_REPO, healthStatuses, apiRequests } = vi.hoiste
         killed: boolean;
         kill: ReturnType<typeof vi.fn>;
         unref: ReturnType<typeof vi.fn>;
+        spawnArgs?: unknown[];
+        spawnOptions?: { env?: Record<string, string> };
       }
     >,
     TEST_HOME: path.join(os.tmpdir(), `hermes-cli-session-test-${Date.now()}`),
@@ -23,6 +33,16 @@ const { spawned, TEST_HOME, TEST_REPO, healthStatuses, apiRequests } = vi.hoiste
       body: string;
       headers: Record<string, string>;
     }>,
+    modelConfigRef: {
+      value: {
+        model: "test-model",
+        provider: "openrouter",
+        baseUrl: "",
+      },
+    },
+    credentialPoolRef: {
+      value: {} as Record<string, unknown[]>,
+    },
   };
 });
 
@@ -103,25 +123,29 @@ vi.mock("https", () => ({
 
 vi.mock("child_process", () => ({
   default: {
-    spawn: vi.fn(() => {
+    spawn: vi.fn((...args: unknown[]) => {
       const proc = Object.assign(new EventEmitter(), {
         stdout: new EventEmitter(),
         stderr: new EventEmitter(),
         killed: false,
         kill: vi.fn(),
         unref: vi.fn(),
+        spawnArgs: args,
+        spawnOptions: args[2] as { env?: Record<string, string> } | undefined,
       });
       spawned.push(proc);
       return proc;
     }),
   },
-  spawn: vi.fn(() => {
+  spawn: vi.fn((...args: unknown[]) => {
     const proc = Object.assign(new EventEmitter(), {
       stdout: new EventEmitter(),
       stderr: new EventEmitter(),
       killed: false,
       kill: vi.fn(),
       unref: vi.fn(),
+      spawnArgs: args,
+      spawnOptions: args[2] as { env?: Record<string, string> } | undefined,
     });
     spawned.push(proc);
     return proc;
@@ -144,8 +168,9 @@ vi.mock("../src/main/installer", () => ({
 }));
 
 vi.mock("../src/main/config", () => ({
-  getModelConfig: () => ({ model: "test-model", provider: "openrouter" }),
+  getModelConfig: () => modelConfigRef.value,
   readEnv: () => ({}),
+  getCredentialPool: () => credentialPoolRef.value,
   getApiServerKey: () => "",
   getConnectionConfig: () => ({ mode: "local" as const }),
 }));
@@ -182,6 +207,12 @@ describe("CLI fallback session id propagation", () => {
   beforeEach(() => {
     healthStatuses.length = 0;
     apiRequests.length = 0;
+    modelConfigRef.value = {
+      model: "test-model",
+      provider: "openrouter",
+      baseUrl: "",
+    };
+    credentialPoolRef.value = {};
   });
 
   afterEach(() => {
@@ -208,6 +239,44 @@ describe("CLI fallback session id propagation", () => {
     });
 
     await expect(done).resolves.toBe("20260527_143413_10df4c");
+  });
+
+  it("normalises relay root base URL and resolves the chat key from credential pool for CLI fallback", async () => {
+    modelConfigRef.value = {
+      model: "gpt-5.5",
+      provider: "custom",
+      baseUrl: "https://oneapi.hk",
+    };
+    credentialPoolRef.value = {
+      "custom:oneapi": [
+        {
+          access_token: "sk-relay-from-pool",
+          base_url: "https://oneapi.hk",
+        },
+      ],
+    };
+
+    const done = new Promise<string | undefined>((resolve) => {
+      sendMessage("hi", {
+        onChunk: () => {},
+        onDone: resolve,
+        onError: () => {},
+      }).then(() => {
+        const proc = spawned[0];
+        proc.stdout.emit("data", Buffer.from("Hi there"));
+        proc.emit("close", 0);
+      });
+    });
+
+    await expect(done).resolves.toBeUndefined();
+    const chatSpawn = spawned.find(
+      (proc) => proc.spawnOptions?.env?.OPENAI_BASE_URL,
+    );
+    expect(chatSpawn).toBeDefined();
+    const env = chatSpawn?.spawnOptions?.env || {};
+    expect(env.QIQICLAW_INFERENCE_PROVIDER).toBe("custom");
+    expect(env.OPENAI_BASE_URL).toBe("https://oneapi.hk/v1");
+    expect(env.OPENAI_API_KEY).toBe("sk-relay-from-pool");
   });
 
   it("continues a CLI-created timestamp session over the API instead of minting a desk id", async () => {

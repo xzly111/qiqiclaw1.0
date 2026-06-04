@@ -308,6 +308,29 @@ describe("setModelConfig — scoped to model: block", () => {
     });
   });
 
+  it("keeps custom relay model choices in backend-compatible custom_providers", async () => {
+    const { addCredentialPoolEntry, setModelConfig } =
+      await importConfigWithHome(TEST_DIR);
+
+    addCredentialPoolEntry(
+      "custom",
+      "sk-relay",
+      "OneAPI",
+      "https://oneapi.hk",
+    );
+    setModelConfig("custom", "gpt-5.5", "https://oneapi.hk");
+    setModelConfig("custom", "claude-opus-4-8", "https://oneapi.hk");
+
+    const config = readFileSync(join(TEST_DIR, "config.yaml"), "utf-8");
+    expect(config).toContain("custom_providers:");
+    expect(config).toContain('- name: "OneAPI"');
+    expect(config).toContain('base_url: "https://oneapi.hk/v1"');
+    expect(config).toContain('api_key: "sk-relay"');
+    expect(config).toContain('model: "claude-opus-4-8"');
+    expect(config).toContain('"gpt-5.5": {}');
+    expect(config).toContain('"claude-opus-4-8": {}');
+  });
+
   it("creates the file under the profile directory for a named profile", async () => {
     const profileDir = join(TEST_DIR, "profiles", "work");
     const configFile = join(profileDir, "config.yaml");

@@ -22,6 +22,7 @@ import {
 import {
   getApiServerKey,
   getConnectionConfig,
+  getCredentialPool,
   getModelConfig,
   readEnv,
 } from "./config";
@@ -195,6 +196,66 @@ const URL_KEY_MAP: Array<{ pattern: RegExp; envKey: string }> = [
   { pattern: /api\.mistral\.ai/i, envKey: "MISTRAL_API_KEY" },
   { pattern: /api\.perplexity\.ai/i, envKey: "PERPLEXITY_API_KEY" },
 ];
+
+export function normaliseOpenAICompatBaseUrl(raw: string): string {
+  const trimmed = (raw || "").trim().replace(/\/+$/, "");
+  if (!trimmed) return "";
+  try {
+    const parsed = new URL(trimmed);
+    const path = parsed.pathname.replace(/\/+$/, "");
+    if (!path || path === "/") {
+      parsed.pathname = "/v1";
+      parsed.search = "";
+      parsed.hash = "";
+      return parsed.toString().replace(/\/+$/, "");
+    }
+  } catch {
+    // Keep the original value; the downstream request will surface invalid URLs.
+  }
+  return trimmed;
+}
+
+function baseUrlAliases(raw: string): string[] {
+  const trimmed = (raw || "").trim().replace(/\/+$/, "");
+  const normalised = normaliseOpenAICompatBaseUrl(trimmed);
+  const aliases = [trimmed, normalised];
+  try {
+    const parsed = new URL(normalised || trimmed);
+    const path = parsed.pathname.replace(/\/+$/, "");
+    if (path.toLowerCase() === "/v1") {
+      parsed.pathname = "/";
+      parsed.search = "";
+      parsed.hash = "";
+      aliases.push(parsed.toString().replace(/\/+$/, ""));
+    }
+  } catch {
+    /* best effort */
+  }
+  return Array.from(new Set(aliases.filter(Boolean)));
+}
+
+function credentialPoolKeyForBaseUrl(
+  baseUrl: string,
+  profile: string | undefined,
+): string {
+  const aliases = new Set(baseUrlAliases(baseUrl).map((x) => x.toLowerCase()));
+  if (aliases.size === 0) return "";
+  const pool = getCredentialPool(profile);
+  for (const entries of Object.values(pool)) {
+    for (const entry of entries || []) {
+      const entryAliases = baseUrlAliases(entry.base_url || "").map((x) =>
+        x.toLowerCase(),
+      );
+      if (!entryAliases.some((x) => aliases.has(x))) continue;
+      const token =
+        (entry.access_token || "").trim() ||
+        (entry.api_key || "").trim() ||
+        (entry.key || "").trim();
+      if (token) return token;
+    }
+  }
+  return "";
+}
 
 interface ChatHandle {
   abort: () => void;
@@ -909,6 +970,7 @@ function sendMessageViaCli(
 
   const isCustomEndpoint = OPENAI_COMPAT_PROVIDERS.has(mc.provider);
   if (isCustomEndpoint && mc.baseUrl) {
+    const inferenceBaseUrl = normaliseOpenAICompatBaseUrl(mc.baseUrl);
     // Check if this model has an explicit apiMode from custom_providers
     let modelApiMode: string | null = null;
     try {
@@ -922,10 +984,10 @@ function sendMessageViaCli(
     const isAnthropicProtocol = modelApiMode === "anthropic_messages";
     if (isAnthropicProtocol) {
       env.QIQICLAW_INFERENCE_PROVIDER = "anthropic";
-      env.ANTHROPIC_BASE_URL = mc.baseUrl.replace(/\/+$/, "");
+      env.ANTHROPIC_BASE_URL = inferenceBaseUrl;
     } else {
       env.QIQICLAW_INFERENCE_PROVIDER = "custom";
-      env.OPENAI_BASE_URL = mc.baseUrl.replace(/\/+$/, "");
+      env.OPENAI_BASE_URL = inferenceBaseUrl;
     }
 
     // Resolve the right API key: check URL-specific key first, then OPENAI_API_KEY
@@ -935,6 +997,9 @@ function sendMessageViaCli(
         resolvedKey = profileEnv[envKey] || env[envKey] || "";
         break;
       }
+    }
+    if (!resolvedKey) {
+      resolvedKey = credentialPoolKeyForBaseUrl(mc.baseUrl, profile);
     }
     if (!resolvedKey) {
       // Try custom provider auto-generated key from models.json

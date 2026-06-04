@@ -110,7 +110,7 @@ describe("addCredentialPoolEntry", () => {
       "custom",
       "sk-proxy",
       "Proxy One",
-      "https://proxy.example.com/v1",
+      "https://proxy.example.com",
     );
 
     expect(entries[0].base_url).toBe("https://proxy.example.com/v1");
@@ -122,6 +122,9 @@ describe("addCredentialPoolEntry", () => {
     expect(config).toContain("proxy-one:");
     expect(config).toContain('name: "Proxy One"');
     expect(config).toContain('base_url: "https://proxy.example.com/v1"');
+    expect(config).toContain('api_key: "sk-proxy"');
+    expect(config).toContain("custom_providers:");
+    expect(config).toContain('- name: "Proxy One"');
   });
 
   it("defaults the label when omitted", async () => {
