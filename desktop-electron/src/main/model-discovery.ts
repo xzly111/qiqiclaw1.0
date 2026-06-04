@@ -347,6 +347,24 @@ function buildUrl(base: string): string {
   return `${trimmed}/models`;
 }
 
+function buildCandidateUrls(base: string): string[] {
+  const trimmed = base.replace(/\/+$/, "");
+  if (!trimmed) return [];
+  const urls = [buildUrl(trimmed)];
+  try {
+    const parsed = new URL(trimmed);
+    const path = parsed.pathname.replace(/\/+$/, "");
+    if (!path || path === "/") {
+      parsed.pathname = "/v1/models";
+      parsed.search = "";
+      urls.push(parsed.toString());
+    }
+  } catch {
+    /* URL validation happens in the request path; keep the original error behavior. */
+  }
+  return Array.from(new Set(urls));
+}
+
 function authHeaders(provider: string, apiKey: string): Record<string, string> {
   const lower = provider.toLowerCase();
   if (lower === "anthropic") {
@@ -485,9 +503,12 @@ export async function discoverProviderModels(
     poolApiKeyForBaseUrl(baseUrl, profile);
   if (!apiKey) return { models: [], status: "no-key", cached: false };
 
-  const url = buildUrl(baseUrl);
   const headers = authHeaders(backendProvider, apiKey);
-  const models = await fetchModelsHttp(url, headers, 10_000);
+  let models: string[] = [];
+  for (const url of buildCandidateUrls(baseUrl)) {
+    models = await fetchModelsHttp(url, headers, 10_000);
+    if (models.length > 0) break;
+  }
   setCache(backendProvider, baseUrl, models);
   return { models, status: "ok", cached: false };
 }

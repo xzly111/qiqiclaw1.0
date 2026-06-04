@@ -253,6 +253,11 @@ function Providers({
       profile,
     );
     setCredPool(await window.qiqiclawAPI.getCredentialPool(profile));
+    if (poolProvider === "custom") {
+      setModelProvider("custom");
+      setModelBaseUrl(poolNewBaseUrl.trim());
+      setDiscoveryRefresh((n) => n + 1);
+    }
     setPoolNewKey("");
     setPoolNewLabel("");
     if (poolProvider === "custom") setPoolNewBaseUrl("");
@@ -325,9 +330,26 @@ function Providers({
   // runs once the Providers tab is visible so we don't fire on every
   // background remount.
   const [discoveryRefresh, setDiscoveryRefresh] = useState(0);
+  const discoveryBaseUrl =
+    isCustomProvider && modelBaseUrl.trim()
+      ? modelBaseUrl
+      : poolProvider === "custom"
+        ? poolNewBaseUrl
+        : undefined;
+  const discoveryApiKey =
+    isCustomProvider &&
+    poolProvider === "custom" &&
+    poolNewKey.trim() &&
+    poolNewBaseUrl.trim() &&
+    (modelBaseUrl.trim() === "" ||
+      modelBaseUrl.trim().replace(/\/+$/, "") ===
+        poolNewBaseUrl.trim().replace(/\/+$/, ""))
+      ? poolNewKey
+      : undefined;
   const discovery = useDiscoveredModels({
     provider: modelProvider,
-    baseUrl: isCustomProvider ? modelBaseUrl : undefined,
+    baseUrl: isCustomProvider ? discoveryBaseUrl : undefined,
+    apiKey: discoveryApiKey,
     profile,
     enabled: !!visible && modelProvider !== "auto",
     refreshToken: discoveryRefresh,
@@ -484,7 +506,12 @@ function Providers({
                 className="input"
                 type="text"
                 value={poolNewBaseUrl}
-                onChange={(e) => setPoolNewBaseUrl(e.target.value)}
+                onChange={(e) => {
+                  setPoolNewBaseUrl(e.target.value);
+                  if (modelProvider === "custom" && !modelBaseUrl.trim()) {
+                    setModelBaseUrl(e.target.value);
+                  }
+                }}
                 placeholder={t("settings.modelBaseUrlPlaceholder")}
                 style={{ flex: 1, minWidth: 220 }}
               />
@@ -493,7 +520,12 @@ function Providers({
               className="input"
               type="password"
               value={poolNewKey}
-              onChange={(e) => setPoolNewKey(e.target.value)}
+              onChange={(e) => {
+                setPoolNewKey(e.target.value);
+                if (poolProvider === "custom" && modelProvider !== "custom") {
+                  setModelProvider("custom");
+                }
+              }}
               placeholder={t("settings.apiKeyPlaceholder")}
               style={{ flex: 1 }}
             />
