@@ -267,6 +267,31 @@ def test_gateway_start_without_systemd_unit_uses_detached_fallback(monkeypatch):
     assert calls == []
 
 
+def test_start_detached_gateway_run_uses_windows_detach_kwargs(monkeypatch, tmp_path):
+    captured = {}
+
+    class FakeProcess:
+        pid = 2468
+
+    def fake_popen(args, **kwargs):
+        captured["args"] = args
+        captured["kwargs"] = kwargs
+        return FakeProcess()
+
+    monkeypatch.setattr(gateway, "get_qiqiclaw_home", lambda: tmp_path)
+    monkeypatch.setattr(gateway.sys, "platform", "win32")
+    monkeypatch.setattr(
+        gateway,
+        "windows_detach_popen_kwargs",
+        lambda: {"creationflags": 0x08000000},
+    )
+    monkeypatch.setattr(gateway.subprocess, "Popen", fake_popen)
+
+    assert gateway._start_detached_gateway_run() == 2468
+    assert captured["kwargs"]["creationflags"] == 0x08000000
+    assert "start_new_session" not in captured["kwargs"]
+
+
 def test_systemd_status_warns_when_linger_disabled(monkeypatch, tmp_path, capsys):
     unit_path = tmp_path / "qiqiclaw-gateway.service"
     unit_path.write_text("[Unit]\n")

@@ -561,6 +561,7 @@ def _start_detached_gateway_run() -> int | None:
         stream = open(log_file, "ab")
     except OSError:
         stream = subprocess.DEVNULL
+    pid: int | None = None
     try:
         proc = subprocess.Popen(
             args,
@@ -569,16 +570,31 @@ def _start_detached_gateway_run() -> int | None:
             stdin=subprocess.DEVNULL,
             stdout=stream,
             stderr=stream,
-            start_new_session=True,
+            **windows_detach_popen_kwargs(),
         )
+        pid = proc.pid
     except OSError:
+        try:
+            if sys.platform == "win32":
+                proc = subprocess.Popen(
+                    args,
+                    cwd=str(PROJECT_ROOT),
+                    env=env,
+                    stdin=subprocess.DEVNULL,
+                    stdout=stream,
+                    stderr=stream,
+                    creationflags=windows_detach_flags_without_breakaway(),
+                )
+                pid = proc.pid
+        except OSError:
+            pass
+    finally:
         try:
             if stream is not subprocess.DEVNULL:
                 stream.close()
         except Exception:
             pass
-        return None
-    return proc.pid
+    return pid
 
 
 def _wait_for_manual_gateway_start(pid: int, timeout: float = 15.0) -> bool:

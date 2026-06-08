@@ -161,9 +161,11 @@ class TestPaginationBounds:
         env.cwd = "/tmp"
         ops = ShellFileOperations(env)
         commands = []
+        timeouts = []
 
         def fake_exec(command, *args, **kwargs):
             commands.append(command)
+            timeouts.append(kwargs.get("timeout"))
             if command.startswith("wc -c"):
                 return MagicMock(exit_code=0, stdout="12")
             if command.startswith("head -c"):
@@ -181,6 +183,30 @@ class TestPaginationBounds:
         assert "     1|line1" in result.content
         sed_commands = [cmd for cmd in commands if cmd.startswith("sed -n")]
         assert sed_commands == ["sed -n '1,1p' 'notes.txt'"]
+        assert all(timeout == 20 for timeout in timeouts)
+
+    def test_read_file_strips_terminal_fence_and_bom(self):
+        env = MagicMock()
+        env.cwd = "/tmp"
+        ops = ShellFileOperations(env)
+
+        def fake_exec(command, *args, **kwargs):
+            if command.startswith("wc -c"):
+                return MagicMock(exit_code=0, stdout="<qi_terminal_output>12</qi_terminal_output>")
+            if command.startswith("head -c"):
+                return MagicMock(exit_code=0, stdout="plain text")
+            if command.startswith("sed -n"):
+                return MagicMock(exit_code=0, stdout="\ufeffhello\n")
+            if command.startswith("wc -l"):
+                return MagicMock(exit_code=0, stdout="1")
+            return MagicMock(exit_code=0, stdout="")
+
+        with patch.object(ops, "_exec", side_effect=fake_exec):
+            result = ops.read_file("notes.txt")
+
+        assert result.error is None
+        assert "     1|hello" in result.content
+        assert "\ufeff" not in result.content
 
     def test_search_clamps_offset_and_limit_before_building_head_pipeline(self):
         env = MagicMock()

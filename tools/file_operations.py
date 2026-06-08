@@ -311,6 +311,28 @@ DEFAULT_READ_OFFSET = 1
 DEFAULT_READ_LIMIT = 500
 DEFAULT_SEARCH_OFFSET = 0
 DEFAULT_SEARCH_LIMIT = 50
+READ_FILE_COMMAND_TIMEOUT = 20
+
+
+_UTF8_BOM = "\ufeff"
+
+
+def _strip_bom(text: str) -> tuple[str, bool]:
+    if text and text.startswith(_UTF8_BOM):
+        return text[len(_UTF8_BOM):], True
+    return text, False
+
+
+def _strip_terminal_fence_leaks(text: str) -> str:
+    """Remove accidental terminal wrapper fence text from shell command output."""
+    if not text:
+        return text
+    return (
+        text.replace("<qi_terminal_output>", "")
+        .replace("</qi_terminal_output>", "")
+        .replace("<hermes_terminal_output>", "")
+        .replace("</hermes_terminal_output>", "")
+    )
 
 
 def _coerce_int(value: Any, default: int) -> int:
@@ -545,14 +567,14 @@ class ShellFileOperations(FileOperations):
         
         # Check if file exists and get size (wc -c is POSIX, works on Linux + macOS)
         stat_cmd = f"wc -c < {self._escape_shell_arg(path)} 2>/dev/null"
-        stat_result = self._exec(stat_cmd)
+        stat_result = self._exec(stat_cmd, timeout=READ_FILE_COMMAND_TIMEOUT)
         
         if stat_result.exit_code != 0:
             # File not found - try to suggest similar files
             return self._suggest_similar_files(path)
         
         try:
-            file_size = int(stat_result.stdout.strip())
+            file_size = int(_strip_terminal_fence_leaks(stat_result.stdout).strip())
         except ValueError:
             file_size = 0
         
@@ -575,9 +597,10 @@ class ShellFileOperations(FileOperations):
         
         # Read a sample to check for binary content
         sample_cmd = f"head -c 1000 {self._escape_shell_arg(path)} 2>/dev/null"
-        sample_result = self._exec(sample_cmd)
+        sample_result = self._exec(sample_cmd, timeout=READ_FILE_COMMAND_TIMEOUT)
+        sample_output = _strip_terminal_fence_leaks(sample_result.stdout)
         
-        if self._is_likely_binary(path, sample_result.stdout):
+        if self._is_likely_binary(path, sample_output):
             return ReadResult(
                 is_binary=True,
                 file_size=file_size,
@@ -587,16 +610,19 @@ class ShellFileOperations(FileOperations):
         # Read with pagination using sed
         end_line = offset + limit - 1
         read_cmd = f"sed -n '{offset},{end_line}p' {self._escape_shell_arg(path)}"
-        read_result = self._exec(read_cmd)
+        read_result = self._exec(read_cmd, timeout=READ_FILE_COMMAND_TIMEOUT)
         
         if read_result.exit_code != 0:
             return ReadResult(error=f"Failed to read file: {read_result.stdout}")
+        read_output = _strip_terminal_fence_leaks(read_result.stdout)
+        if offset == 1:
+            read_output, _ = _strip_bom(read_output)
         
         # Get total line count
         wc_cmd = f"wc -l < {self._escape_shell_arg(path)}"
-        wc_result = self._exec(wc_cmd)
+        wc_result = self._exec(wc_cmd, timeout=READ_FILE_COMMAND_TIMEOUT)
         try:
-            total_lines = int(wc_result.stdout.strip())
+            total_lines = int(_strip_terminal_fence_leaks(wc_result.stdout).strip())
         except ValueError:
             total_lines = 0
         
@@ -607,7 +633,7 @@ class ShellFileOperations(FileOperations):
             hint = f"Use offset={end_line + 1} to continue reading (showing {offset}-{end_line} of {total_lines} lines)"
         
         return ReadResult(
-            content=self._add_line_numbers(read_result.stdout, offset),
+            content=self._add_line_numbers(read_output, offset),
             total_lines=total_lines,
             file_size=file_size,
             truncated=truncated,
@@ -624,7 +650,7 @@ class ShellFileOperations(FileOperations):
 
         # List files in the target directory
         ls_cmd = f"ls -1 {self._escape_shell_arg(dir_path)} 2>/dev/null | head -50"
-        ls_result = self._exec(ls_cmd)
+        ls_result = self._exec(ls_cmd, timeout=READ_FILE_COMMAND_TIMEOUT)
 
         scored: list = []  # (score, filepath) — higher is better
         if ls_result.exit_code == 0 and ls_result.stdout.strip():
@@ -674,25 +700,33 @@ class ShellFileOperations(FileOperations):
         """
         path = self._expand_path(path)
         stat_cmd = f"wc -c < {self._escape_shell_arg(path)} 2>/dev/null"
-        stat_result = self._exec(stat_cmd)
+        stat_result = self._exec(stat_cmd, timeout=READ_FILE_COMMAND_TIMEOUT)
         if stat_result.exit_code != 0:
             return self._suggest_similar_files(path)
         try:
-            file_size = int(stat_result.stdout.strip())
+            file_size = int(_strip_terminal_fence_leaks(stat_result.stdout).strip())
         except ValueError:
             file_size = 0
         if self._is_image(path):
             return ReadResult(is_image=True, is_binary=True, file_size=file_size)
-        sample_result = self._exec(f"head -c 1000 {self._escape_shell_arg(path)} 2>/dev/null")
-        if self._is_likely_binary(path, sample_result.stdout):
+        sample_result = self._exec(
+            f"head -c 1000 {self._escape_shell_arg(path)} 2>/dev/null",
+            timeout=READ_FILE_COMMAND_TIMEOUT,
+        )
+        sample_output = _strip_terminal_fence_leaks(sample_result.stdout)
+        if self._is_likely_binary(path, sample_output):
             return ReadResult(
                 is_binary=True, file_size=file_size,
                 error="Binary file — cannot display as text."
             )
-        cat_result = self._exec(f"cat {self._escape_shell_arg(path)}")
+        cat_result = self._exec(
+            f"cat {self._escape_shell_arg(path)}",
+            timeout=READ_FILE_COMMAND_TIMEOUT,
+        )
         if cat_result.exit_code != 0:
             return ReadResult(error=f"Failed to read file: {cat_result.stdout}")
-        return ReadResult(content=cat_result.stdout, file_size=file_size)
+        raw_content, _ = _strip_bom(_strip_terminal_fence_leaks(cat_result.stdout))
+        return ReadResult(content=raw_content, file_size=file_size)
 
     def delete_file(self, path: str) -> WriteResult:
         """Delete a file via rm."""
