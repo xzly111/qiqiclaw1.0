@@ -45,6 +45,22 @@ param(
 
 $ErrorActionPreference = "Stop"
 
+# Guard against environment leakage when the installer is launched from another
+# Python-driven tool session. A pre-set PYTHONPATH/PYTHONHOME can force
+# pip/entrypoints to import a different checkout than the one being installed.
+if ($env:PYTHONPATH) {
+    Write-Host "Ignoring inherited PYTHONPATH during install to avoid module shadowing"
+    Remove-Item Env:\PYTHONPATH -ErrorAction SilentlyContinue
+}
+if ($env:PYTHONHOME) {
+    Write-Host "Ignoring inherited PYTHONHOME during install"
+    Remove-Item Env:\PYTHONHOME -ErrorAction SilentlyContinue
+}
+
+# Prevent uv from discovering config files from the wrong parent/user
+# directory when launched by another tool or desktop process.
+$env:UV_NO_CONFIG = "1"
+
 # Suppress Invoke-WebRequest's per-chunk progress bar.  Windows PowerShell
 # 5.1's progress UI repaints synchronously on every received byte, which
 # pegs CPU on a single core and throttles downloads by 10-100x (a 57MB

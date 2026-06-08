@@ -7,7 +7,7 @@ name = "qiqiclaw"
 version = "0.13.0"
 description = "QiQi Claw - 基于 QIQI claw 的中文化 AI 代理框架"
 readme = "README_CN.md"
-requires-python = ">=3.10"
+requires-python = ">=3.11,<3.14"
 authors = [{ name = "Nous Research" }, { name = "QiQi Claw Team" }]
 license = { text = "MIT" }
 dependencies = [
@@ -36,6 +36,13 @@ dependencies = [
   "edge-tts>=7.2.7,<8",
   # Skills Hub (GitHub App JWT auth — optional, only needed for bot identity)
   "PyJWT[crypto]>=2.12.0,<3",  # CVE-2026-32597
+  # Cross-platform process / PID management. Windows gateway liveness checks
+  # must not use os.kill(pid, 0); psutil provides the stable implementation.
+  "psutil>=7.2.2,<8",
+  # Desktop/local API server dependencies are core because the Electron client
+  # expects the gateway API to listen on 127.0.0.1:8642 after a default install.
+  "fastapi>=0.104.0,<1",
+  "uvicorn[standard]>=0.24.0,<1",
   # QiQiClaw file modules (Foxel-compatible VFS/adapters/processors/plugins/MCP)
   "tortoise-orm>=0.25.1,<1",
   "aiosqlite>=0.21.0,<1",
@@ -101,8 +108,9 @@ google = [
   "google-auth-oauthlib>=1.0,<2",
   "google-auth-httplib2>=0.2,<1",
 ]
-# `qiqiclaw dashboard` (localhost SPA + API).  Not in core to keep the default install lean.
-web = ["fastapi>=0.104.0,<1", "uvicorn[standard]>=0.24.0,<1"]
+# `qiqiclaw dashboard` (localhost SPA + API). Kept as a no-op compatibility
+# extra because fastapi/uvicorn are core for the desktop local API server.
+web = []
 rl = [
   "atroposlib @ git+https://github.com/NousResearch/atropos.git@c20c85256e5a45ad31edf8b7276e9c5ee1995a30",
   "tinker @ git+https://github.com/thinking-machines-lab/tinker.git@30517b667f18a3dfb7ef33fb56cf686d5820ba2b",

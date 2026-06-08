@@ -46,6 +46,7 @@ import { type Attachment, escapeXmlAttr } from "../shared/attachments";
 const LOCAL_API_URL = "http://127.0.0.1:8642";
 const QIQICLAW_DASHBOARD_PORT = "9119";
 const QIQICLAW_GATEWAY_PORT = "8642";
+const QIQICLAW_GATEWAY_HOST = "127.0.0.1";
 const API_READY_TIMEOUT_MS = 60000;
 const API_HEALTH_REQUEST_TIMEOUT_MS = 3000;
 const GATEWAY_STDERR_LOG = join(QIQICLAW_HOME, "gateway-stderr.log");
@@ -1351,6 +1352,8 @@ export function startGateway(profile?: string): boolean {
   const gatewayEnv: Record<string, string> = {
     ...(buildQiqiclawEnv() as Record<string, string>),
     API_SERVER_ENABLED: "true", // Ensure API server starts with gateway
+    API_SERVER_HOST: QIQICLAW_GATEWAY_HOST,
+    API_SERVER_PORT: QIQICLAW_GATEWAY_PORT,
   };
 
   // Inject ALL profile API keys so the gateway can authenticate with any provider.
@@ -1643,9 +1646,11 @@ export async function ensureLocalApiUsable(
   if (first.ok || !first.connectionRefused) return first;
 
   apiServerAvailable = false;
-  if (!isGatewayRunning()) {
-    startGateway(profile);
-  }
+  // A refused local API can mean either the gateway is not running, or a stale
+  // gateway process is alive without the API server enabled/listening. Force a
+  // local restart so the desktop-controlled env pins 127.0.0.1:8642.
+  stopGateway(true);
+  startGateway(profile);
   gatewayStartInFlight = waitForApiServerReady(timeoutMs).finally(() => {
     gatewayStartInFlight = null;
   });

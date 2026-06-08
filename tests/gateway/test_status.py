@@ -112,6 +112,7 @@ class TestGatewayPidState:
         lock_path.write_text(json.dumps(record))
 
         monkeypatch.setattr(status, "_IS_WINDOWS", False)
+        monkeypatch.setitem(sys.modules, "psutil", None)
         monkeypatch.setattr(status, "is_gateway_runtime_lock_active", lambda lock_path=None: True)
         monkeypatch.setattr(
             status.os,
@@ -134,7 +135,12 @@ class TestGatewayPidState:
             "start_time": 123,
         }))
 
-        monkeypatch.setattr(status.os, "kill", lambda pid, sig: None)
+        class FakePsutil:
+            @staticmethod
+            def pid_exists(pid):
+                return pid == os.getpid()
+
+        monkeypatch.setitem(sys.modules, "psutil", FakePsutil)
         monkeypatch.setattr(status, "_get_process_start_time", lambda pid: 123)
         monkeypatch.setattr(status, "_read_process_cmdline", lambda pid: None)
 
@@ -143,6 +149,31 @@ class TestGatewayPidState:
             assert status.get_running_pid() == os.getpid()
         finally:
             status.release_gateway_runtime_lock()
+
+    def test_pid_record_ignores_non_utf8_garbage(self, tmp_path):
+        pid_path = tmp_path / "gateway.pid"
+        pid_path.write_bytes(b"\xff\xfe\x00\x00not-json")
+
+        assert status._read_pid_record(pid_path) is None
+
+    def test_runtime_status_ignores_non_utf8_garbage(self, tmp_path):
+        status_path = tmp_path / "gateway_state.json"
+        status_path.write_bytes(b"\xff\xfe\x00\x00not-json")
+
+        assert status._read_json_file(status_path) is None
+
+    def test_gateway_metadata_matches_windows_backslash_paths(self):
+        record = {
+            "kind": "qiqiclaw-gateway",
+            "argv": [
+                r"C:\Users\Administrator\.qiqiclaw\qiqiclaw\venv\Scripts\pythonw.exe",
+                r"C:\Users\Administrator\.qiqiclaw\qiqiclaw\qiqiclaw_cli\main.py",
+                "gateway",
+                "run",
+            ],
+        }
+
+        assert status._record_looks_like_gateway(record) is True
 
     def test_acquire_scoped_lock_replaces_systemerror_stale_pid(self, tmp_path, monkeypatch):
         lock_path = tmp_path / "api-deadbeef.lock"
@@ -158,6 +189,7 @@ class TestGatewayPidState:
         monkeypatch.setattr(status, "_scope_hash", lambda identity: "deadbeef")
         monkeypatch.setattr(status, "_get_lock_dir", lambda: tmp_path)
         monkeypatch.setattr(status, "_IS_WINDOWS", False)
+        monkeypatch.setitem(sys.modules, "psutil", None)
         monkeypatch.setattr(
             status.os,
             "kill",
@@ -182,7 +214,12 @@ class TestGatewayPidState:
             "start_time": 123,
         }))
 
-        monkeypatch.setattr(status.os, "kill", lambda pid, sig: None)
+        class FakePsutil:
+            @staticmethod
+            def pid_exists(pid):
+                return pid == os.getpid()
+
+        monkeypatch.setitem(sys.modules, "psutil", FakePsutil)
         monkeypatch.setattr(status, "_get_process_start_time", lambda pid: 123)
         monkeypatch.setattr(
             status,
@@ -207,7 +244,12 @@ class TestGatewayPidState:
             "start_time": 123,
         }))
 
-        monkeypatch.setattr(status.os, "kill", lambda pid, sig: None)
+        class FakePsutil:
+            @staticmethod
+            def pid_exists(pid):
+                return pid == os.getpid()
+
+        monkeypatch.setitem(sys.modules, "psutil", FakePsutil)
         monkeypatch.setattr(status, "_get_process_start_time", lambda pid: 123)
         monkeypatch.setattr(status, "_read_process_cmdline", lambda pid: None)
 
@@ -244,7 +286,12 @@ class TestGatewayPidState:
             "start_time": 123,
         }))
 
-        monkeypatch.setattr(status.os, "kill", lambda pid, sig: None)
+        class FakePsutil:
+            @staticmethod
+            def pid_exists(pid):
+                return pid == 99999
+
+        monkeypatch.setitem(sys.modules, "psutil", FakePsutil)
         monkeypatch.setattr(status, "_get_process_start_time", lambda pid: 123)
         monkeypatch.setattr(status, "_read_process_cmdline", lambda pid: None)
 
@@ -487,7 +534,12 @@ class TestScopedLocks:
             "kind": "qiqiclaw-gateway",
         }))
 
-        monkeypatch.setattr(status.os, "kill", lambda pid, sig: None)
+        class FakePsutil:
+            @staticmethod
+            def pid_exists(pid):
+                return pid == 99999
+
+        monkeypatch.setitem(sys.modules, "psutil", FakePsutil)
         monkeypatch.setattr(status, "_get_process_start_time", lambda pid: 123)
 
         acquired, existing = status.acquire_scoped_lock("telegram-bot-token", "secret", metadata={"platform": "telegram"})

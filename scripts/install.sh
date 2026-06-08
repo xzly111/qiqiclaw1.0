@@ -15,6 +15,22 @@
 
 set -e
 
+# Guard against environment leakage when the installer is launched from another
+# Python-driven tool session. A pre-set PYTHONPATH can force pip/entrypoints to
+# import a different checkout than the one being installed.
+if [ -n "${PYTHONPATH:-}" ]; then
+    echo "Ignoring inherited PYTHONPATH during install to avoid module shadowing"
+    unset PYTHONPATH
+fi
+if [ -n "${PYTHONHOME:-}" ]; then
+    echo "Ignoring inherited PYTHONHOME during install"
+    unset PYTHONHOME
+fi
+
+# Prevent uv from discovering config files (uv.toml, pyproject.toml) from the
+# wrong parent/user directory when launched by another tool or desktop process.
+export UV_NO_CONFIG=1
+
 # Colors
 RED='\033[0;31m'
 GREEN='\033[0;32m'
@@ -1007,6 +1023,24 @@ install_deps() {
     fi
 
     log_success "Main package installed"
+
+    # Desktop/local API server deps are core as of current pyproject.toml, but
+    # keep an explicit probe so older lockfiles or partial fallback installs
+    # cannot leave the Electron client with ECONNREFUSED on 127.0.0.1:8642.
+    if [ "$USE_VENV" = true ]; then
+        API_PROBE_PYTHON="$INSTALL_DIR/venv/bin/python"
+    else
+        API_PROBE_PYTHON="$PYTHON_PATH"
+    fi
+    if [ -x "$API_PROBE_PYTHON" ]; then
+        if ! "$API_PROBE_PYTHON" -c "import fastapi, uvicorn" >/dev/null 2>&1; then
+            log_warn "fastapi/uvicorn not importable -- installing API server dependencies..."
+            if ! $UV_CMD pip install -e ".[web]"; then
+                log_warn "Could not install [web] extra; installing fastapi/uvicorn directly..."
+                $UV_CMD pip install "fastapi>=0.104.0,<1" "uvicorn[standard]>=0.24.0,<1"
+            fi
+        fi
+    fi
 
     # tinker-atropos (RL training) is optional — skip by default.
     # To enable RL tools: git submodule update --init tinker-atropos && uv pip install -e "./tinker-atropos"
