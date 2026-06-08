@@ -75,6 +75,33 @@ class TestGatewayPidState:
         assert status.get_running_pid() is None
         assert not pid_path.exists()
 
+    def test_get_running_pid_treats_windows_kill_systemerror_as_stale(self, tmp_path, monkeypatch):
+        monkeypatch.setenv("QIQICLAW_HOME", str(tmp_path))
+        pid_path = tmp_path / "gateway.pid"
+        lock_path = tmp_path / "gateway.lock"
+        stale_pid = 12172
+        record = {
+            "pid": stale_pid,
+            "kind": "qiqiclaw-gateway",
+            "argv": ["pythonw.exe", "-m", "qiqiclaw_cli.main", "gateway", "run"],
+            "start_time": 111,
+        }
+        pid_path.write_text(json.dumps(record))
+        lock_path.write_text(json.dumps(record))
+
+        monkeypatch.setattr(status, "_IS_WINDOWS", False)
+        monkeypatch.setattr(status, "is_gateway_runtime_lock_active", lambda lock_path=None: True)
+        monkeypatch.setattr(
+            status.os,
+            "kill",
+            lambda pid, sig: (_ for _ in ()).throw(
+                SystemError("<built-in function kill> returned a result with an exception set")
+            ),
+        )
+
+        assert status.get_running_pid() is None
+        assert not pid_path.exists()
+
     def test_get_running_pid_accepts_gateway_metadata_when_cmdline_unavailable(self, tmp_path, monkeypatch):
         monkeypatch.setenv("QIQICLAW_HOME", str(tmp_path))
         pid_path = tmp_path / "gateway.pid"
@@ -94,6 +121,34 @@ class TestGatewayPidState:
             assert status.get_running_pid() == os.getpid()
         finally:
             status.release_gateway_runtime_lock()
+
+    def test_acquire_scoped_lock_replaces_systemerror_stale_pid(self, tmp_path, monkeypatch):
+        lock_path = tmp_path / "api-deadbeef.lock"
+        lock_path.write_text(json.dumps({
+            "pid": 12172,
+            "kind": "qiqiclaw-gateway",
+            "argv": ["pythonw.exe", "-m", "qiqiclaw_cli.main", "gateway"],
+            "start_time": 111,
+            "scope": "api",
+            "identity_hash": "deadbeef",
+        }))
+
+        monkeypatch.setattr(status, "_scope_hash", lambda identity: "deadbeef")
+        monkeypatch.setattr(status, "_get_lock_dir", lambda: tmp_path)
+        monkeypatch.setattr(status, "_IS_WINDOWS", False)
+        monkeypatch.setattr(
+            status.os,
+            "kill",
+            lambda pid, sig: (_ for _ in ()).throw(
+                SystemError("<built-in function kill> returned a result with an exception set")
+            ),
+        )
+
+        acquired, existing = status.acquire_scoped_lock("api", "token")
+
+        assert acquired is True
+        assert existing is None
+        assert json.loads(lock_path.read_text())["pid"] == os.getpid()
 
     def test_get_running_pid_accepts_script_style_gateway_cmdline(self, tmp_path, monkeypatch):
         monkeypatch.setenv("QIQICLAW_HOME", str(tmp_path))
