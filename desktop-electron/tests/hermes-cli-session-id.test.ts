@@ -6,6 +6,7 @@ const {
   TEST_HOME,
   TEST_REPO,
   healthStatuses,
+  modelEndpointFailures,
   apiRequests,
   modelConfigRef,
   credentialPoolRef,
@@ -30,6 +31,7 @@ const {
     TEST_HOME: path.join(os.tmpdir(), `hermes-cli-session-test-${Date.now()}`),
     TEST_REPO: os.tmpdir(),
     healthStatuses: [] as number[],
+    modelEndpointFailures: [] as Array<Error & { code?: string }>,
     apiRequests: [] as Array<{
       body: string;
       headers: Record<string, string>;
@@ -79,6 +81,12 @@ vi.mock("http", () => ({
           }
 
           if (_url.endsWith("/v1/models")) {
+            const failure = modelEndpointFailures.shift();
+            if (failure) {
+              handlers.get("error")?.(failure);
+              return;
+            }
+
             const res = new EventEmitter() as EventEmitter & {
               statusCode: number;
               headers: Record<string, string>;
@@ -231,6 +239,7 @@ import {
 describe("CLI fallback session id propagation", () => {
   beforeEach(() => {
     healthStatuses.length = 0;
+    modelEndpointFailures.length = 0;
     apiRequests.length = 0;
     modelConfigRef.value = {
       model: "test-model",
@@ -427,6 +436,21 @@ describe("CLI fallback session id propagation", () => {
     expect(result.error).toContain("QiQiClaw local backend is not installed");
     expect(result.error).toContain("Python missing: /definitely/missing/python");
     expect(spawned).toHaveLength(0);
+  });
+
+  it("recovers when the models probe sees a refused local gateway connection", async () => {
+    const refused = Object.assign(
+      new Error("connect ECONNREFUSED 127.0.0.1:8642"),
+      { code: "ECONNREFUSED" },
+    );
+    modelEndpointFailures.push(refused);
+    healthStatuses.push(503, 200, 200);
+
+    const result = await ensureLocalApiUsable();
+
+    expect(result).toEqual({ ok: true });
+    expect(spawned).toHaveLength(1);
+    expect(modelEndpointFailures).toHaveLength(0);
   });
 
   it("re-checks health when a previously-ready local gateway is restarted cold", async () => {

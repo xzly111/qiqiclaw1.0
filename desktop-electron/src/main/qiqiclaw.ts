@@ -343,6 +343,13 @@ function gatewayNotReadyError(): string {
   return parts.join("\n");
 }
 
+function isConnectionRefusedError(err: Error & { code?: string }): boolean {
+  return (
+    err.code === "ECONNREFUSED" ||
+    /(?:^|\s)ECONNREFUSED(?:\s|$)/i.test(err.message)
+  );
+}
+
 function localBackendMissingError(): string | null {
   const missing: string[] = [];
   if (!existsSync(QIQICLAW_REPO)) {
@@ -1239,15 +1246,9 @@ export async function sendMessage(
   // can still be in its startup window (or the cached ready state can be stale
   // after an external stop/start), so verify health before taking the API path.
   const localGatewayRunning = !isRemoteMode() && isGatewayRunning();
-  if (
-    apiServerAvailable === null ||
-    apiServerAvailable === false ||
-    localGatewayRunning
-  ) {
-    apiServerAvailable = await isApiServerReady();
-    if (!apiServerAvailable && localGatewayRunning) {
-      apiServerAvailable = await waitForApiServerReady();
-    }
+  apiServerAvailable = await isApiServerReady();
+  if (!apiServerAvailable && localGatewayRunning) {
+    apiServerAvailable = await waitForApiServerReady();
   }
 
   if (apiServerAvailable) {
@@ -1584,50 +1585,75 @@ export async function ensureLocalApiUsable(
   const headers: Record<string, string> = {};
   if (apiServerKey) headers.Authorization = `Bearer ${apiServerKey}`;
 
-  return new Promise((resolve) => {
-    const req = http.request(
-      `${LOCAL_API_URL}/v1/models`,
-      { method: "GET", timeout: 5000, headers },
-      (res) => {
-        let body = "";
-        res.setEncoding("utf-8");
-        res.on("data", (chunk) => {
-          body += chunk;
-        });
-        res.on("end", () => {
-          if (res.statusCode !== 200) {
-            resolve({
-              ok: false,
-              error: `QiQiClaw API /v1/models returned HTTP ${res.statusCode}.`,
-            });
-            return;
-          }
-          try {
-            const parsed = JSON.parse(body) as { data?: unknown };
-            if (Array.isArray(parsed.data)) {
-              apiServerAvailable = true;
-              resolve({ ok: true });
+  const checkModels = (): Promise<{
+    ok: boolean;
+    error?: string;
+    connectionRefused?: boolean;
+  }> =>
+    new Promise((resolve) => {
+      const req = http.request(
+        `${LOCAL_API_URL}/v1/models`,
+        { method: "GET", timeout: 5000, headers },
+        (res) => {
+          let body = "";
+          res.setEncoding("utf-8");
+          res.on("data", (chunk) => {
+            body += chunk;
+          });
+          res.on("end", () => {
+            if (res.statusCode !== 200) {
+              resolve({
+                ok: false,
+                error: `QiQiClaw API /v1/models returned HTTP ${res.statusCode}.`,
+              });
               return;
             }
-          } catch {
-            /* handled below */
-          }
-          resolve({
-            ok: false,
-            error: "QiQiClaw API /v1/models returned an invalid response.",
+            try {
+              const parsed = JSON.parse(body) as { data?: unknown };
+              if (Array.isArray(parsed.data)) {
+                apiServerAvailable = true;
+                resolve({ ok: true });
+                return;
+              }
+            } catch {
+              /* handled below */
+            }
+            resolve({
+              ok: false,
+              error: "QiQiClaw API /v1/models returned an invalid response.",
+            });
           });
+        },
+      );
+      req.on("error", (err) => {
+        resolve({
+          ok: false,
+          error: `QiQiClaw API request failed: ${err.message}`,
+          connectionRefused: isConnectionRefusedError(err),
         });
-      },
-    );
-    req.on("error", (err) => {
-      resolve({ ok: false, error: `QiQiClaw API request failed: ${err.message}` });
+      });
+      req.on("timeout", () => {
+        req.destroy();
+        resolve({ ok: false, error: "QiQiClaw API /v1/models timed out." });
+      });
+      req.end();
     });
-    req.on("timeout", () => {
-      req.destroy();
-      resolve({ ok: false, error: "QiQiClaw API /v1/models timed out." });
-    });
-    req.end();
+
+  const first = await checkModels();
+  if (first.ok || !first.connectionRefused) return first;
+
+  apiServerAvailable = false;
+  if (!isGatewayRunning()) {
+    startGateway(profile);
+  }
+  gatewayStartInFlight = waitForApiServerReady(timeoutMs).finally(() => {
+    gatewayStartInFlight = null;
   });
+  const recovered = await gatewayStartInFlight;
+  if (!recovered) {
+    return { ok: false, error: gatewayNotReadyError() };
+  }
+  return checkModels();
 }
 
 export function restartGateway(profile?: string): void {
