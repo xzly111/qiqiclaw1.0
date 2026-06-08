@@ -43,50 +43,52 @@ _WINDOWS_LOCK_OFFSET = 1024 * 1024
 
 
 def _pid_exists(pid: int) -> bool:
-    """Return True when ``pid`` appears to be alive on this host."""
+    """Cross-platform PID liveness check that never signals Windows processes."""
+    try:
+        pid = int(pid)
+    except (TypeError, ValueError):
+        return False
     if pid <= 0:
         return False
+
+    try:
+        import psutil  # type: ignore
+
+        return bool(psutil.pid_exists(pid))
+    except ImportError:
+        pass
 
     if _IS_WINDOWS:
         try:
             import ctypes
-            from ctypes import wintypes
-
-            kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+            kernel32 = ctypes.windll.kernel32  # type: ignore[attr-defined]
+            kernel32.OpenProcess.restype = ctypes.c_void_p
+            kernel32.WaitForSingleObject.restype = ctypes.c_uint
+            kernel32.GetLastError.restype = ctypes.c_uint
             process_query_limited_information = 0x1000
-            still_active = 259
-            kernel32.OpenProcess.argtypes = [
-                wintypes.DWORD,
-                wintypes.BOOL,
-                wintypes.DWORD,
-            ]
-            kernel32.OpenProcess.restype = wintypes.HANDLE
-            kernel32.GetExitCodeProcess.argtypes = [
-                wintypes.HANDLE,
-                ctypes.POINTER(wintypes.DWORD),
-            ]
-            kernel32.GetExitCodeProcess.restype = wintypes.BOOL
-            kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
-            kernel32.CloseHandle.restype = wintypes.BOOL
+            synchronize = 0x100000
+            wait_timeout = 0x00000102
+            error_invalid_parameter = 87
+            error_access_denied = 5
 
             handle = kernel32.OpenProcess(
-                process_query_limited_information,
+                process_query_limited_information | synchronize,
                 False,
-                int(pid),
+                pid,
             )
             if not handle:
-                # ERROR_ACCESS_DENIED means the PID exists but we cannot query
-                # it. Any other failure is treated as not alive/stale.
-                return ctypes.get_last_error() == 5
+                error = kernel32.GetLastError()
+                if error == error_invalid_parameter:
+                    return False
+                if error == error_access_denied:
+                    return True
+                return False
 
             try:
-                exit_code = wintypes.DWORD()
-                if not kernel32.GetExitCodeProcess(handle, ctypes.byref(exit_code)):
-                    return True
-                return exit_code.value == still_active
+                return kernel32.WaitForSingleObject(handle, 0) == wait_timeout
             finally:
                 kernel32.CloseHandle(handle)
-        except Exception:
+        except (OSError, AttributeError):
             return False
 
     try:

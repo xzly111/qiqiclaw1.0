@@ -2,6 +2,7 @@
 
 import json
 import os
+import sys
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -9,6 +10,27 @@ from gateway import status
 
 
 class TestGatewayPidState:
+    def test_pid_exists_prefers_psutil_without_os_kill(self, monkeypatch):
+        calls = []
+
+        class FakePsutil:
+            @staticmethod
+            def pid_exists(pid):
+                calls.append(pid)
+                return True
+
+        monkeypatch.setitem(sys.modules, "psutil", FakePsutil)
+        monkeypatch.setattr(
+            status.os,
+            "kill",
+            lambda pid, sig: (_ for _ in ()).throw(
+                AssertionError("os.kill should not be called")
+            ),
+        )
+
+        assert status._pid_exists(123) is True
+        assert calls == [123]
+
     def test_write_pid_file_records_gateway_metadata(self, tmp_path, monkeypatch):
         monkeypatch.setenv("QIQICLAW_HOME", str(tmp_path))
 
