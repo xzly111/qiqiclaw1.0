@@ -8,6 +8,7 @@ import {
   mkdirSync,
   openSync,
   closeSync,
+  statSync,
 } from "fs";
 import { join } from "path";
 import http from "http";
@@ -45,6 +46,9 @@ import { type Attachment, escapeXmlAttr } from "../shared/attachments";
 const LOCAL_API_URL = "http://127.0.0.1:8642";
 const QIQICLAW_DASHBOARD_PORT = "9119";
 const QIQICLAW_GATEWAY_PORT = "8642";
+const API_READY_TIMEOUT_MS = 60000;
+const API_HEALTH_REQUEST_TIMEOUT_MS = 3000;
+const GATEWAY_STDERR_LOG = join(QIQICLAW_HOME, "gateway-stderr.log");
 
 /**
  * Normalise a remote-mode URL the user typed into the connection
@@ -276,7 +280,11 @@ function isApiServerReady(): Promise<boolean> {
     const mod = url.startsWith("https") ? https : http;
     const req = mod.request(
       url,
-      { method: "GET", timeout: 1500, headers: getRemoteAuthHeader() },
+      {
+        method: "GET",
+        timeout: API_HEALTH_REQUEST_TIMEOUT_MS,
+        headers: getRemoteAuthHeader(),
+      },
       (res) => {
         resolve(res.statusCode === 200);
         res.resume();
@@ -295,13 +303,63 @@ function delay(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-async function waitForApiServerReady(timeoutMs = 8000): Promise<boolean> {
+async function waitForApiServerReady(
+  timeoutMs = API_READY_TIMEOUT_MS,
+): Promise<boolean> {
   const deadline = Date.now() + timeoutMs;
+  let delayMs = 250;
   while (Date.now() < deadline) {
     if (await isApiServerReady()) return true;
-    await delay(250);
+    await delay(delayMs);
+    delayMs = Math.min(Math.round(delayMs * 1.4), 1500);
   }
   return false;
+}
+
+function readTail(path: string, maxChars = 4000): string {
+  try {
+    if (!existsSync(path)) return "";
+    const size = statSync(path).size;
+    const content = readFileSync(path, "utf-8");
+    return content.slice(Math.max(0, content.length - Math.min(size, maxChars)));
+  } catch {
+    return "";
+  }
+}
+
+function gatewayNotReadyError(): string {
+  const pid = readPidFile();
+  const stderrTail = readTail(GATEWAY_STDERR_LOG, 1800).trim();
+  const parts = [
+    "QiQiClaw gateway did not become ready on 127.0.0.1:8642.",
+    `PID file: ${pid ?? "none"}`,
+    `Python: ${QIQICLAW_PYTHON} (${existsSync(QIQICLAW_PYTHON) ? "exists" : "missing"})`,
+    `Repo: ${QIQICLAW_REPO} (${existsSync(QIQICLAW_REPO) ? "exists" : "missing"})`,
+    `stderr log: ${GATEWAY_STDERR_LOG}`,
+  ];
+  if (stderrTail) {
+    parts.push(`Recent stderr:\n${stripAnsi(stderrTail).slice(-1800)}`);
+  }
+  return parts.join("\n");
+}
+
+function localBackendMissingError(): string | null {
+  const missing: string[] = [];
+  if (!existsSync(QIQICLAW_REPO)) {
+    missing.push(`Repo missing: ${QIQICLAW_REPO}`);
+  }
+  if (!existsSync(QIQICLAW_PYTHON)) {
+    missing.push(`Python missing: ${QIQICLAW_PYTHON}`);
+  }
+  if (missing.length === 0) return null;
+
+  return [
+    "QiQiClaw local backend is not installed or is incomplete.",
+    "请先在桌面端运行安装/更新后端；如果刚清理过 .qiqiclaw，请重新执行安装流程。",
+    `Home: ${QIQICLAW_HOME}`,
+    ...missing,
+    "Expected gateway endpoint after install: http://127.0.0.1:8642",
+  ].join("\n");
 }
 
 // ────────────────────────────────────────────────────
@@ -1246,6 +1304,7 @@ export function stopHealthPolling(): void {
 
 let gatewayProcess: ChildProcess | null = null;
 let gatewayStartedByApp = false;
+let gatewayStartInFlight: Promise<boolean> | null = null;
 
 export function startGateway(profile?: string): boolean {
   // Defensive: the local gateway is never the right thing to spawn in
@@ -1262,6 +1321,12 @@ export function startGateway(profile?: string): boolean {
   }
   ensureInitialized();
   if (gatewayProcess && !gatewayProcess.killed) return false;
+
+  const missingBackend = localBackendMissingError();
+  if (missingBackend) {
+    console.error(`[gateway] Cannot start: ${missingBackend}`);
+    return false;
+  }
 
   // Pre-flight: verify the Python interpreter exists before attempting to
   // spawn. Without this check, spawn() fails with ENOENT and the error is
@@ -1303,13 +1368,12 @@ export function startGateway(profile?: string): boolean {
   } catch {
     // ignore
   }
-  const logPath = join(logDir, "gateway-stderr.log");
   let stderrFd: number | "ignore" = "ignore";
   try {
-    stderrFd = openSync(logPath, "a");
+    stderrFd = openSync(GATEWAY_STDERR_LOG, "a");
   } catch (err) {
     console.error(
-      `[gateway] Could not open ${logPath} for stderr logging:`,
+      `[gateway] Could not open ${GATEWAY_STDERR_LOG} for stderr logging:`,
       err instanceof Error ? err.message : String(err),
     );
   }
@@ -1349,7 +1413,7 @@ export function startGateway(profile?: string): boolean {
     if (code !== null && code !== 0) {
       console.error(
         `[gateway] Process exited with code ${code}${signal ? ` (signal: ${signal})` : ""}. ` +
-          `Check ${logPath} for details.`,
+          `Check ${GATEWAY_STDERR_LOG} for details.`,
       );
     }
     gatewayProcess = null;
@@ -1484,20 +1548,36 @@ export function testRemoteConnection(
 
 export async function ensureLocalApiUsable(
   profile?: string,
-  timeoutMs = 15000,
+  timeoutMs = API_READY_TIMEOUT_MS,
 ): Promise<{ ok: boolean; error?: string }> {
   if (isRemoteMode()) return { ok: true };
   ensureInitialized();
 
-  if (!isGatewayRunning()) {
-    startGateway(profile);
+  const missingBackend = localBackendMissingError();
+  if (missingBackend) {
+    return { ok: false, error: missingBackend };
   }
 
-  if (!(await waitForApiServerReady(timeoutMs))) {
-    return {
-      ok: false,
-      error: "QiQiClaw gateway did not become ready on 127.0.0.1:8642.",
-    };
+  if (gatewayStartInFlight) {
+    const ok = await gatewayStartInFlight;
+    if (!ok) {
+      return { ok: false, error: gatewayNotReadyError() };
+    }
+  } else if (!isGatewayRunning()) {
+    const started = startGateway(profile);
+    if (!started && !isGatewayRunning()) {
+      return { ok: false, error: gatewayNotReadyError() };
+    }
+  }
+
+  if (!apiServerAvailable) {
+    gatewayStartInFlight = waitForApiServerReady(timeoutMs).finally(() => {
+      gatewayStartInFlight = null;
+    });
+    const ready = await gatewayStartInFlight;
+    if (!ready) {
+      return { ok: false, error: gatewayNotReadyError() };
+    }
   }
 
   const apiServerKey = getApiServerKey(profile);

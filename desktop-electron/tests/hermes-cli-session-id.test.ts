@@ -9,6 +9,7 @@ const {
   apiRequests,
   modelConfigRef,
   credentialPoolRef,
+  pythonPathRef,
 } = vi.hoisted(() => {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const path = require("path");
@@ -43,6 +44,9 @@ const {
     credentialPoolRef: {
       value: {} as Record<string, unknown[]>,
     },
+    pythonPathRef: {
+      value: process.execPath,
+    },
   };
 });
 
@@ -55,6 +59,7 @@ vi.mock("http", () => ({
         statusCode: number;
         headers?: Record<string, string>;
         resume?: () => void;
+        setEncoding?: (encoding: string) => void;
         on?: (event: string, handler: (...args: unknown[]) => void) => void;
       }) => void,
     ) => {
@@ -69,6 +74,23 @@ vi.mock("http", () => ({
             cb?.({
               statusCode: healthStatuses.shift() ?? 503,
               resume: () => {},
+            });
+            return;
+          }
+
+          if (_url.endsWith("/v1/models")) {
+            const res = new EventEmitter() as EventEmitter & {
+              statusCode: number;
+              headers: Record<string, string>;
+              setEncoding: (encoding: string) => void;
+            };
+            res.statusCode = 200;
+            res.headers = {};
+            res.setEncoding = () => {};
+            cb?.(res);
+            queueMicrotask(() => {
+              res.emit("data", Buffer.from('{"data":[]}'));
+              res.emit("end");
             });
             return;
           }
@@ -154,7 +176,9 @@ vi.mock("child_process", () => ({
 
 vi.mock("../src/main/installer", () => ({
   QIQICLAW_HOME: TEST_HOME,
-  QIQICLAW_PYTHON: process.execPath,
+  get QIQICLAW_PYTHON() {
+    return pythonPathRef.value;
+  },
   QIQICLAW_REPO: TEST_REPO,
   buildQiqiclawEnv: (extra: Record<string, string> = {}) => ({
     ...process.env,
@@ -197,6 +221,7 @@ vi.mock("../src/main/process-options", () => ({
 }));
 
 import {
+  ensureLocalApiUsable,
   sendMessage,
   startGateway,
   stopGateway,
@@ -213,6 +238,7 @@ describe("CLI fallback session id propagation", () => {
       baseUrl: "",
     };
     credentialPoolRef.value = {};
+    pythonPathRef.value = process.execPath;
   });
 
   afterEach(() => {
@@ -379,6 +405,28 @@ describe("CLI fallback session id propagation", () => {
       messages: [{ role: "user", content: "hi" }],
       stream: true,
     });
+  });
+
+  it("coalesces concurrent cold gateway readiness checks into a single spawn", async () => {
+    healthStatuses.push(503, 200, 200);
+
+    await expect(
+      Promise.all([ensureLocalApiUsable(), ensureLocalApiUsable()]),
+    ).resolves.toEqual([{ ok: true }, { ok: true }]);
+    expect(spawned).toHaveLength(1);
+    expect(apiRequests).toHaveLength(0);
+  });
+
+  it("returns install diagnostics immediately when the local backend is missing", async () => {
+    healthStatuses.push(503);
+    pythonPathRef.value = "/definitely/missing/python";
+
+    const result = await ensureLocalApiUsable();
+
+    expect(result.ok).toBe(false);
+    expect(result.error).toContain("QiQiClaw local backend is not installed");
+    expect(result.error).toContain("Python missing: /definitely/missing/python");
+    expect(spawned).toHaveLength(0);
   });
 
   it("re-checks health when a previously-ready local gateway is restarted cold", async () => {
