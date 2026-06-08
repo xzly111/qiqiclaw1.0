@@ -5,6 +5,8 @@ and that each module uses a platform guard before invoking POSIX-only functions.
 """
 
 import ast
+from unittest.mock import MagicMock, patch
+
 import pytest
 from pathlib import Path
 
@@ -114,6 +116,62 @@ class TestWindowsDetachFlags:
 
     def test_local_foreground_commands_use_hide_not_detach(self):
         source = (PROJECT_ROOT / "tools/environments/local.py").read_text(encoding="utf-8")
-        assert "CREATE_NO_WINDOW" in source
+        assert "windows_hide_flags" in source
         assert "windows_detach_flags" not in source
         assert "DETACHED_PROCESS" not in source
+
+    def test_local_foreground_popen_uses_hide_flags_on_windows(self, monkeypatch):
+        import qiqiclaw_cli._subprocess_compat as compat
+        import tools.environments.local as local_mod
+        from tools.environments.local import LocalEnvironment
+
+        captured = {}
+
+        def fake_popen(cmd, **kwargs):
+            captured["cmd"] = cmd
+            captured["kwargs"] = kwargs
+            proc = MagicMock()
+            proc.stdout = []
+            proc.stdin = MagicMock()
+            return proc
+
+        monkeypatch.setattr(compat, "IS_WINDOWS", True)
+        monkeypatch.setattr(local_mod, "_IS_WINDOWS", True)
+
+        with patch.object(LocalEnvironment, "init_session", autospec=True, return_value=None), \
+             patch("tools.environments.local._find_bash", return_value=r"C:\Program Files\Git\bin\bash.exe"), \
+             patch("subprocess.Popen", side_effect=fake_popen):
+            env = LocalEnvironment(cwd="/tmp", timeout=10)
+            env._run_bash("echo HELLO")
+
+        flags = captured["kwargs"]["creationflags"]
+        assert flags == 0x08000000
+        assert not flags & 0x00000008
+
+    def test_process_registry_background_popen_uses_hide_flags_on_windows(self, monkeypatch):
+        import qiqiclaw_cli._subprocess_compat as compat
+        import tools.process_registry as registry_mod
+        from tools.process_registry import ProcessRegistry
+
+        captured = {}
+
+        def fake_popen(cmd, **kwargs):
+            captured["cmd"] = cmd
+            captured["kwargs"] = kwargs
+            proc = MagicMock()
+            proc.pid = 1234
+            proc.stdout = []
+            proc.poll.return_value = 0
+            proc.wait.return_value = 0
+            return proc
+
+        monkeypatch.setattr(compat, "IS_WINDOWS", True)
+        monkeypatch.setattr(registry_mod, "_IS_WINDOWS", True)
+
+        with patch("tools.process_registry._find_shell", return_value=r"C:\Program Files\Git\bin\bash.exe"), \
+             patch("subprocess.Popen", side_effect=fake_popen):
+            ProcessRegistry().spawn_local("echo HELLO", cwd="/tmp")
+
+        flags = captured["kwargs"]["creationflags"]
+        assert flags == 0x08000000
+        assert not flags & 0x00000008

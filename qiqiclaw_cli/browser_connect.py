@@ -22,24 +22,47 @@ _DARWIN_APPS = (
     "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
 )
 
-_WINDOWS_INSTALL_PARTS = (
-    ("Google", "Chrome", "Application", "chrome.exe"),
-    ("Chromium", "Application", "chrome.exe"),
-    ("Chromium", "Application", "chromium.exe"),
-    ("BraveSoftware", "Brave-Browser", "Application", "brave.exe"),
-    ("Microsoft", "Edge", "Application", "msedge.exe"),
+_WINDOWS_BROWSER_GROUPS = (
+    (("chrome.exe", "chrome"), (("Google", "Chrome", "Application", "chrome.exe"),)),
+    (
+        ("chromium.exe", "chromium"),
+        (("Chromium", "Application", "chrome.exe"), ("Chromium", "Application", "chromium.exe")),
+    ),
+    (("brave.exe", "brave"), (("BraveSoftware", "Brave-Browser", "Application", "brave.exe"),)),
+    (("msedge.exe", "msedge"), (("Microsoft", "Edge", "Application", "msedge.exe"),)),
 )
 
-_LINUX_BIN_NAMES = (
-    "google-chrome", "google-chrome-stable", "chromium-browser",
-    "chromium", "brave-browser", "microsoft-edge",
+_LINUX_BROWSER_GROUPS = (
+    (
+        ("google-chrome", "google-chrome-stable"),
+        ("/opt/google/chrome/chrome", "/usr/bin/google-chrome", "/usr/bin/google-chrome-stable"),
+    ),
+    (
+        ("chromium-browser", "chromium"),
+        ("/usr/bin/chromium-browser", "/usr/bin/chromium"),
+    ),
+    (
+        ("brave-browser", "brave-browser-stable", "brave"),
+        (
+            "/usr/bin/brave-browser",
+            "/usr/bin/brave-browser-stable",
+            "/usr/bin/brave",
+            "/snap/bin/brave",
+            "/opt/brave.com/brave/brave-browser",
+            "/opt/brave.com/brave/brave",
+            "/opt/brave-bin/brave",
+        ),
+    ),
+    (
+        ("microsoft-edge", "microsoft-edge-stable", "msedge"),
+        (
+            "/usr/bin/microsoft-edge",
+            "/usr/bin/microsoft-edge-stable",
+            "/opt/microsoft/msedge/microsoft-edge",
+            "/opt/microsoft/msedge/msedge",
+        ),
+    ),
 )
-
-_WINDOWS_BIN_NAMES = (
-    "chrome.exe", "msedge.exe", "brave.exe", "chromium.exe",
-    "chrome", "msedge", "brave", "chromium",
-)
-
 
 def get_chrome_debug_candidates(system: str) -> list[str]:
     candidates: list[str] = []
@@ -54,10 +77,14 @@ def get_chrome_debug_candidates(system: str) -> list[str]:
         candidates.append(path)
         seen.add(normalized)
 
-    def add_install_paths(bases: tuple[str | None, ...]) -> None:
-        for base in filter(None, bases):
-            for parts in _WINDOWS_INSTALL_PARTS:
-                add(os.path.join(base, *parts))
+    def add_windows_install_paths(
+        bases: tuple[str | None, ...],
+        install_groups: tuple[tuple[tuple[str, ...], tuple[tuple[str, ...], ...]], ...],
+    ) -> None:
+        for _, group in install_groups:
+            for base in filter(None, bases):
+                for parts in group:
+                    add(os.path.join(base, *parts))
 
     if system == "Darwin":
         for app in _DARWIN_APPS:
@@ -65,18 +92,25 @@ def get_chrome_debug_candidates(system: str) -> list[str]:
         return candidates
 
     if system == "Windows":
-        for name in _WINDOWS_BIN_NAMES:
-            add(shutil.which(name))
-        add_install_paths((
+        install_bases = (
             os.environ.get("ProgramFiles"),
             os.environ.get("ProgramFiles(x86)"),
             os.environ.get("LOCALAPPDATA"),
-        ))
+        )
+        for names, install_parts in _WINDOWS_BROWSER_GROUPS:
+            for name in names:
+                add(shutil.which(name))
+            for base in filter(None, install_bases):
+                for parts in install_parts:
+                    add(os.path.join(base, *parts))
         return candidates
 
-    for name in _LINUX_BIN_NAMES:
-        add(shutil.which(name))
-    add_install_paths(("/mnt/c/Program Files", "/mnt/c/Program Files (x86)"))
+    for names, paths in _LINUX_BROWSER_GROUPS:
+        for name in names:
+            add(shutil.which(name))
+        for path in paths:
+            add(path)
+    add_windows_install_paths(("/mnt/c/Program Files", "/mnt/c/Program Files (x86)"), _WINDOWS_BROWSER_GROUPS)
     return candidates
 
 

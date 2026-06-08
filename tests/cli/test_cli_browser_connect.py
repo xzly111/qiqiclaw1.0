@@ -4,7 +4,7 @@ import os
 from unittest.mock import patch
 
 from cli import QiQiClawCLI
-from qiqiclaw_cli.browser_connect import manual_chrome_debug_command
+from qiqiclaw_cli.browser_connect import get_chrome_debug_candidates, manual_chrome_debug_command
 
 
 def _assert_chrome_debug_cmd(cmd, expected_chrome, expected_port):
@@ -83,6 +83,21 @@ class TestChromeDebugLaunch:
 
         _assert_chrome_debug_cmd(captured["cmd"], installed, 9222)
 
+    def test_windows_candidates_prefer_chrome_install_path_before_brave_on_path(self, monkeypatch):
+        program_files = r"C:\Program Files"
+        chrome = os.path.join(program_files, "Google", "Chrome", "Application", "chrome.exe")
+        brave = r"C:\Brave\brave.exe"
+
+        monkeypatch.setenv("ProgramFiles", program_files)
+        monkeypatch.delenv("ProgramFiles(x86)", raising=False)
+        monkeypatch.delenv("LOCALAPPDATA", raising=False)
+
+        with patch("qiqiclaw_cli.browser_connect.shutil.which", side_effect=lambda name: brave if name == "brave.exe" else None), \
+             patch("qiqiclaw_cli.browser_connect.os.path.isfile", side_effect=lambda path: path in {chrome, brave}):
+            candidates = get_chrome_debug_candidates("Windows")
+
+        assert candidates[:2] == [chrome, brave]
+
     def test_manual_command_uses_detected_linux_browser(self):
         with patch("qiqiclaw_cli.browser_connect.shutil.which", side_effect=lambda name: "/usr/bin/chromium" if name == "chromium" else None), \
              patch("qiqiclaw_cli.browser_connect.os.path.isfile", side_effect=lambda path: path == "/usr/bin/chromium"):
@@ -90,6 +105,16 @@ class TestChromeDebugLaunch:
 
         assert command is not None
         assert command.startswith("/usr/bin/chromium --remote-debugging-port=9222")
+
+    def test_linux_candidates_include_common_install_paths(self):
+        chrome = "/opt/google/chrome/chrome"
+        brave = "/opt/brave-bin/brave"
+
+        with patch("qiqiclaw_cli.browser_connect.shutil.which", return_value=None), \
+             patch("qiqiclaw_cli.browser_connect.os.path.isfile", side_effect=lambda path: path in {chrome, brave}):
+            candidates = get_chrome_debug_candidates("Linux")
+
+        assert candidates[:2] == [chrome, brave]
 
     def test_manual_command_uses_wsl_windows_chrome_when_available(self):
         chrome = "/mnt/c/Program Files/Google/Chrome/Application/chrome.exe"

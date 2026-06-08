@@ -3855,6 +3855,14 @@ def load_config() -> Dict[str, Any]:
     except FileNotFoundError:
         cache_key = None
 
+    if cache_key is not None and cache_key[1] == 0 and not is_managed():
+        try:
+            save_config(DEFAULT_CONFIG)
+            st = config_path.stat()
+            cache_key = (st.st_mtime_ns, st.st_size)
+        except Exception as e:
+            logger.debug("Could not seed empty config.yaml: %s", e)
+
     cached = _LOAD_CONFIG_CACHE.get(path_key)
     if cached is not None and cache_key is not None and cached[:2] == cache_key:
         return copy.deepcopy(cached[2])

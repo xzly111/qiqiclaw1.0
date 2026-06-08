@@ -45,6 +45,7 @@ from tools.environments.local import _find_shell, _sanitize_subprocess_env
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional
 
+from qiqiclaw_cli._subprocess_compat import windows_hide_flags
 from qiqiclaw_cli.config import get_qiqiclaw_home
 
 logger = logging.getLogger(__name__)
@@ -535,6 +536,7 @@ class ProcessRegistry:
         # stdout is a pipe, hiding output from process(action="poll")).
         bg_env = _sanitize_subprocess_env(os.environ, env_vars)
         bg_env["PYTHONUNBUFFERED"] = "1"
+        popen_kwargs = {"creationflags": windows_hide_flags()} if _IS_WINDOWS else {}
         proc = subprocess.Popen(
             [user_shell, "-lic", f"set +m; {command}"],
             text=True,
@@ -546,6 +548,7 @@ class ProcessRegistry:
             stderr=subprocess.STDOUT,
             stdin=subprocess.PIPE,
             preexec_fn=None if _IS_WINDOWS else os.setsid,
+            **popen_kwargs,
         )
 
         session.process = proc
