@@ -17,6 +17,10 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 from qiqiclaw_constants import get_project_root, ensure_project_root_on_syspath
+from qiqiclaw_cli._subprocess_compat import (
+    windows_detach_flags_without_breakaway,
+    windows_detach_popen_kwargs,
+)
 
 PROJECT_ROOT = get_project_root()
 
@@ -464,20 +468,59 @@ def launch_detached_profile_gateway_restart(profile: str, old_pid: int) -> bool:
         pid = int(sys.argv[1])
         cmd = sys.argv[2:]
         deadline = time.monotonic() + 120
-        while time.monotonic() < deadline:
+
+        def _alive(p):
+            if os.name == 'nt':
+                import ctypes
+                k32 = ctypes.windll.kernel32
+                k32.OpenProcess.restype = ctypes.c_void_p
+                k32.WaitForSingleObject.restype = ctypes.c_uint
+                k32.GetLastError.restype = ctypes.c_uint
+                h = k32.OpenProcess(0x1000 | 0x100000, False, int(p))
+                if not h:
+                    return k32.GetLastError() != 87
+                try:
+                    return k32.WaitForSingleObject(h, 0) == 0x102
+                finally:
+                    k32.CloseHandle(h)
             try:
-                os.kill(pid, 0)
+                os.kill(int(p), 0)
+                return True
             except ProcessLookupError:
-                break
+                return False
             except PermissionError:
-                pass
+                return True
+            except OSError:
+                return False
+
+        def _detach_kwargs(with_breakaway=True):
+            if os.name != 'nt':
+                return {'start_new_session': True}
+            flags = 0x00000200 | 0x00000008 | 0x08000000
+            if with_breakaway:
+                flags |= 0x01000000
+            return {'creationflags': flags}
+
+        while time.monotonic() < deadline:
+            if not _alive(pid):
+                break
             time.sleep(0.2)
-        subprocess.Popen(
-            cmd,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-            start_new_session=True,
-        )
+        try:
+            subprocess.Popen(
+                cmd,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                **_detach_kwargs(),
+            )
+        except OSError:
+            if os.name != 'nt':
+                raise
+            subprocess.Popen(
+                cmd,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                **_detach_kwargs(with_breakaway=False),
+            )
         """
     ).strip()
 
@@ -486,10 +529,20 @@ def launch_detached_profile_gateway_restart(profile: str, old_pid: int) -> bool:
             [sys.executable, "-c", watcher, str(old_pid), *_gateway_run_args_for_profile(profile)],
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
-            start_new_session=True,
+            **windows_detach_popen_kwargs(),
         )
     except OSError:
-        return False
+        if sys.platform != "win32":
+            return False
+        try:
+            subprocess.Popen(
+                [sys.executable, "-c", watcher, str(old_pid), *_gateway_run_args_for_profile(profile)],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                creationflags=windows_detach_flags_without_breakaway(),
+            )
+        except OSError:
+            return False
     return True
 
 

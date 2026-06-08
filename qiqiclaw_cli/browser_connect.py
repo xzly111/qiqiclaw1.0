@@ -9,6 +9,7 @@ import shutil
 import subprocess
 
 from qiqiclaw_constants import get_qiqiclaw_home
+from qiqiclaw_cli._subprocess_compat import windows_detach_popen_kwargs
 
 
 DEFAULT_BROWSER_CDP_PORT = 9222
@@ -113,10 +114,10 @@ def manual_chrome_debug_command(port: int = DEFAULT_BROWSER_CDP_PORT, system: st
 def _detach_kwargs(system: str) -> dict:
     if system != "Windows":
         return {"start_new_session": True}
-    flags = getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(
-        subprocess, "CREATE_NEW_PROCESS_GROUP", 0
-    )
-    return {"creationflags": flags} if flags else {}
+    kwargs = windows_detach_popen_kwargs()
+    if "creationflags" in kwargs:
+        return kwargs
+    return {"creationflags": 0x00000200 | 0x00000008 | 0x08000000 | 0x01000000}
 
 
 def try_launch_chrome_debug(port: int = DEFAULT_BROWSER_CDP_PORT, system: str | None = None) -> bool:
@@ -126,13 +127,15 @@ def try_launch_chrome_debug(port: int = DEFAULT_BROWSER_CDP_PORT, system: str | 
         return False
 
     os.makedirs(chrome_debug_data_dir(), exist_ok=True)
-    try:
-        subprocess.Popen(
-            [candidates[0], *_chrome_debug_args(port)],
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-            **_detach_kwargs(system),
-        )
-        return True
-    except Exception:
-        return False
+    for candidate in candidates:
+        try:
+            subprocess.Popen(
+                [candidate, *_chrome_debug_args(port)],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                **_detach_kwargs(system),
+            )
+            return True
+        except Exception:
+            continue
+    return False

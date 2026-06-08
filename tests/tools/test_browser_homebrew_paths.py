@@ -289,7 +289,7 @@ class TestRunBrowserCommandPathConstruction:
             "navigate",
         ]
 
-    def test_subprocess_splits_npx_fallback_into_command_and_package(self, tmp_path):
+    def test_subprocess_splits_npx_fallback_into_resolved_command_and_package(self, tmp_path):
         """The synthetic npx fallback should still expand into separate argv items."""
         captured_cmd = None
 
@@ -312,6 +312,7 @@ class TestRunBrowserCommandPathConstruction:
 
         with patch("tools.browser_tool._find_agent_browser", return_value="npx agent-browser"), \
  patch("tools.browser_tool._chromium_installed", return_value=True), \
+             patch("tools.browser_tool.shutil.which", return_value="/usr/local/bin/npx"), \
              patch("tools.browser_tool._get_session_info", return_value=fake_session), \
              patch("tools.browser_tool._socket_safe_tmpdir", return_value=str(tmp_path)), \
              patch("tools.browser_tool._discover_homebrew_node_dirs", return_value=[]), \
@@ -333,13 +334,139 @@ class TestRunBrowserCommandPathConstruction:
                 _run_browser_command("test-task", "navigate", ["https://example.com"])
 
         assert captured_cmd is not None
-        assert captured_cmd[:2] == ["npx", "agent-browser"]
+        assert captured_cmd[:2] == ["/usr/local/bin/npx", "agent-browser"]
         assert captured_cmd[2:6] == [
             "--session",
             "test-session",
             "--json",
             "navigate",
         ]
+
+    def test_windows_cmd_browser_shim_runs_through_cmd_exe(self, tmp_path, monkeypatch):
+        """Windows .cmd shims must not be passed directly to CreateProcess."""
+        captured = {}
+
+        mock_proc = MagicMock()
+        mock_proc.returncode = 0
+        mock_proc.wait.return_value = 0
+
+        def capture_popen(cmd, **kwargs):
+            captured["cmd"] = cmd
+            captured["kwargs"] = kwargs
+            return mock_proc
+
+        fake_session = {
+            "session_name": "test-session",
+            "session_id": "test-id",
+            "cdp_url": None,
+        }
+        fake_json = json.dumps({"success": True})
+        qiqiclaw_home = str(tmp_path / "qiqiclaw-home")
+
+        import qiqiclaw_cli._subprocess_compat as compat
+
+        monkeypatch.setattr(compat, "IS_WINDOWS", True)
+
+        with patch("tools.browser_tool._find_agent_browser", return_value=r"C:\Users\a\AppData\Roaming\npm\agent-browser.cmd"), \
+             patch("tools.browser_tool._chromium_installed", return_value=True), \
+             patch("tools.browser_tool._get_session_info", return_value=fake_session), \
+             patch("tools.browser_tool._socket_safe_tmpdir", return_value=str(tmp_path)), \
+             patch("tools.browser_tool._discover_homebrew_node_dirs", return_value=[]), \
+             patch("qiqiclaw_constants.Path.home", return_value=tmp_path), \
+             patch("subprocess.Popen", side_effect=capture_popen), \
+             patch("os.open", return_value=99), \
+             patch("os.close"), \
+             patch("tools.interrupt.is_interrupted", return_value=False), \
+             patch.dict(
+                 os.environ,
+                 {
+                     "PATH": r"C:\Windows\System32",
+                     "HOME": "/home/test",
+                     "QIQICLAW_HOME": qiqiclaw_home,
+                 },
+                 clear=True,
+             ):
+            with patch("builtins.open", mock_open(read_data=fake_json)):
+                _run_browser_command("test-task", "navigate", ["https://example.com"])
+
+        assert captured["cmd"][:5] == [
+            "cmd.exe",
+            "/d",
+            "/s",
+            "/c",
+            r"C:\Users\a\AppData\Roaming\npm\agent-browser.cmd",
+        ]
+        assert captured["cmd"][5:9] == [
+            "--session",
+            "test-session",
+            "--json",
+            "navigate",
+        ]
+        assert captured["kwargs"]["creationflags"] == 0x08000000
+
+    def test_windows_npx_fallback_runs_resolved_cmd_shim_through_cmd_exe(self, tmp_path, monkeypatch):
+        """Windows npx.cmd fallback must not be passed directly to CreateProcess."""
+        captured = {}
+
+        mock_proc = MagicMock()
+        mock_proc.returncode = 0
+        mock_proc.wait.return_value = 0
+
+        def capture_popen(cmd, **kwargs):
+            captured["cmd"] = cmd
+            captured["kwargs"] = kwargs
+            return mock_proc
+
+        fake_session = {
+            "session_name": "test-session",
+            "session_id": "test-id",
+            "cdp_url": None,
+        }
+        fake_json = json.dumps({"success": True})
+        qiqiclaw_home = str(tmp_path / "qiqiclaw-home")
+
+        import qiqiclaw_cli._subprocess_compat as compat
+
+        monkeypatch.setattr(compat, "IS_WINDOWS", True)
+
+        with patch("tools.browser_tool._find_agent_browser", return_value="npx agent-browser"), \
+             patch("tools.browser_tool._chromium_installed", return_value=True), \
+             patch("tools.browser_tool.shutil.which", return_value=r"C:\Users\a\AppData\Roaming\npm\npx.cmd"), \
+             patch("tools.browser_tool._get_session_info", return_value=fake_session), \
+             patch("tools.browser_tool._socket_safe_tmpdir", return_value=str(tmp_path)), \
+             patch("tools.browser_tool._discover_homebrew_node_dirs", return_value=[]), \
+             patch("qiqiclaw_constants.Path.home", return_value=tmp_path), \
+             patch("subprocess.Popen", side_effect=capture_popen), \
+             patch("os.open", return_value=99), \
+             patch("os.close"), \
+             patch("tools.interrupt.is_interrupted", return_value=False), \
+             patch.dict(
+                 os.environ,
+                 {
+                     "PATH": r"C:\Windows\System32",
+                     "HOME": "/home/test",
+                     "QIQICLAW_HOME": qiqiclaw_home,
+                 },
+                 clear=True,
+             ):
+            with patch("builtins.open", mock_open(read_data=fake_json)):
+                _run_browser_command("test-task", "navigate", ["https://example.com"])
+
+        assert captured["cmd"][:6] == [
+            "cmd.exe",
+            "/d",
+            "/s",
+            "/c",
+            r"C:\Users\a\AppData\Roaming\npm\npx.cmd",
+            "agent-browser",
+        ]
+        assert captured["cmd"][6:10] == [
+            "--session",
+            "test-session",
+            "--json",
+            "navigate",
+        ]
+        assert captured["kwargs"]["creationflags"] == 0x08000000
 
     def test_subprocess_path_includes_homebrew_node_dirs(self, tmp_path):
         """When _discover_homebrew_node_dirs returns dirs, they should appear

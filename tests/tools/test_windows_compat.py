@@ -78,3 +78,42 @@ class TestKillpgGuarded:
                 assert "_IS_WINDOWS" in context or "else:" in context, (
                     f"{relpath}:{i + 1} has unguarded os.killpg/os.getpgid call"
                 )
+
+
+class TestWindowsDetachFlags:
+    def test_detach_flags_include_job_breakaway_on_windows(self, monkeypatch):
+        import qiqiclaw_cli._subprocess_compat as compat
+
+        monkeypatch.setattr(compat, "IS_WINDOWS", True)
+
+        flags = compat.windows_detach_flags()
+        assert flags & 0x00000200
+        assert flags & 0x00000008
+        assert flags & 0x08000000
+        assert flags & 0x01000000
+
+    def test_detach_flags_without_breakaway_keeps_other_detach_bits(self, monkeypatch):
+        import qiqiclaw_cli._subprocess_compat as compat
+
+        monkeypatch.setattr(compat, "IS_WINDOWS", True)
+
+        flags = compat.windows_detach_flags_without_breakaway()
+        assert flags & 0x00000200
+        assert flags & 0x00000008
+        assert flags & 0x08000000
+        assert not flags & 0x01000000
+
+    def test_windows_hide_flags_do_not_detach_stdio(self, monkeypatch):
+        import qiqiclaw_cli._subprocess_compat as compat
+
+        monkeypatch.setattr(compat, "IS_WINDOWS", True)
+
+        flags = compat.windows_hide_flags()
+        assert flags == 0x08000000
+        assert not flags & 0x00000008
+
+    def test_local_foreground_commands_use_hide_not_detach(self):
+        source = (PROJECT_ROOT / "tools/environments/local.py").read_text(encoding="utf-8")
+        assert "CREATE_NO_WINDOW" in source
+        assert "windows_detach_flags" not in source
+        assert "DETACHED_PROCESS" not in source

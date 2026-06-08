@@ -335,6 +335,56 @@ class TestSearchPathValidation:
         assert result.error is not None
         assert "search failed" in result.error.lower() or "Search error" in result.error
 
+    def test_file_search_python_fallback_without_rg_or_find(self, mock_env, tmp_path):
+        (tmp_path / "src").mkdir()
+        target = tmp_path / "src" / "example_test.py"
+        target.write_text("print('ok')\n")
+        hidden = tmp_path / ".cache"
+        hidden.mkdir()
+        (hidden / "hidden_test.py").write_text("print('hidden')\n")
+
+        mock_env.cwd = str(tmp_path)
+        ops = ShellFileOperations(mock_env)
+        ops._has_command = lambda _name: False
+
+        result = ops.search("test.py", path=str(tmp_path), target="files")
+
+        assert result.error is None
+        assert any("example_test.py" in p for p in result.files)
+        assert not any("hidden_test.py" in p for p in result.files)
+
+    def test_content_search_python_fallback_without_rg_or_grep(self, mock_env, tmp_path):
+        (tmp_path / "src").mkdir()
+        target = tmp_path / "src" / "app.py"
+        target.write_text("alpha\nneedle here\nomega\n", encoding="utf-8")
+        (tmp_path / "src" / "data.bin").write_bytes(b"needle\x00binary")
+
+        mock_env.cwd = str(tmp_path)
+        ops = ShellFileOperations(mock_env)
+        ops._has_command = lambda _name: False
+
+        result = ops.search("needle", path=str(tmp_path), target="content", file_glob="*.py")
+
+        assert result.error is None
+        assert result.total_count == 1
+        assert result.matches[0].path.endswith("src/app.py")
+        assert result.matches[0].line_number == 2
+        assert "needle here" in result.matches[0].content
+
+    def test_content_search_python_fallback_files_only(self, mock_env, tmp_path):
+        (tmp_path / "one.txt").write_text("needle\n", encoding="utf-8")
+        (tmp_path / "two.txt").write_text("needle\nneedle\n", encoding="utf-8")
+
+        mock_env.cwd = str(tmp_path)
+        ops = ShellFileOperations(mock_env)
+        ops._has_command = lambda _name: False
+
+        result = ops.search("needle", path=str(tmp_path), output_mode="files_only")
+
+        assert result.error is None
+        assert result.total_count == 2
+        assert sorted(Path(p).name for p in result.files) == ["one.txt", "two.txt"]
+
 
 class TestShellFileOpsWriteDenied:
     def test_write_file_denied_path(self, file_ops):

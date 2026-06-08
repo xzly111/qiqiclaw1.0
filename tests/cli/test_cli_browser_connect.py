@@ -1,7 +1,6 @@
 """Tests for CLI browser CDP auto-launch helpers."""
 
 import os
-import subprocess
 from unittest.mock import patch
 
 from cli import QiQiClawCLI
@@ -37,10 +36,30 @@ class TestChromeDebugLaunch:
         # Windows uses creationflags (POSIX-only start_new_session would raise).
         assert "start_new_session" not in captured["kwargs"]
         flags = captured["kwargs"].get("creationflags", 0)
-        expected = getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(
-            subprocess, "CREATE_NEW_PROCESS_GROUP", 0
-        )
+        expected = 0x00000200 | 0x00000008 | 0x08000000 | 0x01000000
         assert flags == expected
+
+    def test_windows_launch_retries_next_browser_candidate(self):
+        calls = []
+        chrome = r"C:\Chrome\chrome.exe"
+        edge = r"C:\Edge\msedge.exe"
+
+        def fake_which(name):
+            return {"chrome.exe": chrome, "msedge.exe": edge}.get(name)
+
+        def fake_popen(cmd, **kwargs):
+            calls.append((cmd, kwargs))
+            if cmd[0] == chrome:
+                raise OSError("chrome failed")
+            return object()
+
+        with patch("qiqiclaw_cli.browser_connect.shutil.which", side_effect=fake_which), \
+             patch("qiqiclaw_cli.browser_connect.os.path.isfile", side_effect=lambda path: path in {chrome, edge}), \
+             patch("subprocess.Popen", side_effect=fake_popen):
+            assert QiQiClawCLI._try_launch_chrome_debug(9333, "Windows") is True
+
+        assert [call[0][0] for call in calls] == [chrome, edge]
+        _assert_chrome_debug_cmd(calls[-1][0], edge, 9333)
 
     def test_windows_launch_falls_back_to_common_install_dirs(self, monkeypatch):
         captured = {}

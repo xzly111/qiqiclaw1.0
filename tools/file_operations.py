@@ -28,6 +28,7 @@ Usage:
 import os
 import re
 import difflib
+import fnmatch
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from typing import Optional, List, Dict, Any
@@ -970,13 +971,11 @@ class ShellFileOperations(FileOperations):
         if self._has_command('rg'):
             return self._search_files_rg(search_pattern, path, limit, offset)
 
-        # Fallback: find (slower, no .gitignore awareness)
+        # Fallback: find (slower, no .gitignore awareness).  On Windows
+        # without Git Bash, find may not exist; use a Python walker instead
+        # so search_files remains functional out of the box.
         if not self._has_command('find'):
-            return SearchResult(
-                error="File search requires 'rg' (ripgrep) or 'find'. "
-                      "Install ripgrep for best results: "
-                      "https://github.com/BurntSushi/ripgrep#installation"
-            )
+            return self._search_files_python(search_pattern, path, limit, offset)
 
         # Exclude hidden directories (matching ripgrep's default behavior).
         hidden_exclude = "-not -path '*/.*'"
@@ -1005,6 +1004,69 @@ class ShellFileOperations(FileOperations):
         return SearchResult(
             files=files,
             total_count=len(files)
+        )
+
+    def _iter_search_files(self, path: str, file_glob: Optional[str] = None):
+        """Yield non-hidden text-like files under path for Python fallbacks."""
+        root = Path(path).expanduser()
+        if not root.is_absolute():
+            root = Path(self.cwd) / root
+        try:
+            root = root.resolve()
+        except OSError:
+            root = root.absolute()
+
+        def allowed_file(p: Path) -> bool:
+            if file_glob and not fnmatch.fnmatch(p.name, file_glob):
+                return False
+            return p.suffix.lower() not in BINARY_EXTENSIONS
+
+        if root.is_file():
+            if allowed_file(root):
+                yield root
+            return
+        if not root.exists():
+            return
+
+        for current, dirs, files in os.walk(root):
+            dirs[:] = [d for d in dirs if not d.startswith(".")]
+            for name in files:
+                if name.startswith("."):
+                    continue
+                p = Path(current) / name
+                if allowed_file(p):
+                    yield p
+
+    def _format_search_path(self, path: Path) -> str:
+        try:
+            base = Path(self.cwd).resolve()
+            return str(path.resolve().relative_to(base))
+        except Exception:
+            return str(path)
+
+    def _search_files_python(self, pattern: str, path: str, limit: int, offset: int) -> SearchResult:
+        """Search for files by name without relying on rg/find."""
+        if "/" not in pattern and not pattern.startswith("*"):
+            glob_pattern = f"*{pattern}*"
+        else:
+            glob_pattern = pattern
+
+        found: list[tuple[float, str]] = []
+        for p in self._iter_search_files(path):
+            if fnmatch.fnmatch(p.name, glob_pattern) or pattern.lower() in p.name.lower():
+                try:
+                    mtime = p.stat().st_mtime
+                except OSError:
+                    mtime = 0.0
+                found.append((mtime, self._format_search_path(p)))
+
+        found.sort(key=lambda item: item[0], reverse=True)
+        all_files = [p for _, p in found]
+        page = all_files[offset:offset + limit]
+        return SearchResult(
+            files=page,
+            total_count=len(all_files),
+            truncated=len(all_files) > offset + limit,
         )
 
     def _search_files_rg(self, pattern: str, path: str, limit: int, offset: int) -> SearchResult:
@@ -1061,11 +1123,70 @@ class ShellFileOperations(FileOperations):
             return self._search_with_grep(pattern, path, file_glob, limit, offset,
                                           output_mode, context)
         else:
-            # Neither rg nor grep available (Windows without Git Bash, etc.)
-            return SearchResult(
-                error="Content search requires ripgrep (rg) or grep. "
-                      "Install ripgrep: https://github.com/BurntSushi/ripgrep#installation"
+            # Neither rg nor grep available (Windows without Git Bash, etc.).
+            # Keep the tool functional with a Python fallback.
+            return self._search_content_python(
+                pattern, path, file_glob, limit, offset, output_mode, context
             )
+
+    def _search_content_python(self, pattern: str, path: str, file_glob: Optional[str],
+                               limit: int, offset: int, output_mode: str,
+                               context: int) -> SearchResult:
+        """Search file contents without relying on rg/grep."""
+        matches: list[SearchMatch] = []
+        files_seen: set[str] = set()
+        counts: dict[str, int] = {}
+        pattern_lc = pattern.lower()
+
+        for p in self._iter_search_files(path, file_glob):
+            display_path = self._format_search_path(p)
+            try:
+                with p.open("r", encoding="utf-8", errors="replace") as f:
+                    lines = f.readlines()
+            except OSError:
+                continue
+
+            file_count = 0
+            for idx, line in enumerate(lines, start=1):
+                if pattern_lc not in line.lower():
+                    continue
+                files_seen.add(display_path)
+                file_count += 1
+                if output_mode == "content":
+                    start = max(1, idx - context)
+                    end = min(len(lines), idx + context)
+                    for line_no in range(start, end + 1):
+                        content = lines[line_no - 1].rstrip("\n\r")[:500]
+                        matches.append(SearchMatch(
+                            path=display_path,
+                            line_number=line_no,
+                            content=content,
+                        ))
+                elif output_mode not in {"files_only", "count"}:
+                    matches.append(SearchMatch(
+                        path=display_path,
+                        line_number=idx,
+                        content=line.rstrip("\n\r")[:500],
+                    ))
+            if file_count:
+                counts[display_path] = file_count
+
+        if output_mode == "files_only":
+            all_files = sorted(files_seen)
+            return SearchResult(
+                files=all_files[offset:offset + limit],
+                total_count=len(all_files),
+                truncated=len(all_files) > offset + limit,
+            )
+        if output_mode == "count":
+            return SearchResult(counts=counts, total_count=sum(counts.values()))
+
+        page = matches[offset:offset + limit]
+        return SearchResult(
+            matches=page,
+            total_count=len(matches),
+            truncated=len(matches) > offset + limit,
+        )
     
     def _search_with_rg(self, pattern: str, path: str, file_glob: Optional[str],
                         limit: int, offset: int, output_mode: str, context: int) -> SearchResult:

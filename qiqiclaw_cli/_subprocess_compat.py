@@ -36,7 +36,9 @@ from typing import Optional, Sequence
 __all__ = [
     "IS_WINDOWS",
     "resolve_node_command",
+    "windows_popen_argv",
     "windows_detach_flags",
+    "windows_detach_flags_without_breakaway",
     "windows_hide_flags",
     "windows_detach_popen_kwargs",
 ]
@@ -88,6 +90,23 @@ def resolve_node_command(name: str, argv: Sequence[str]) -> list[str]:
     return [name, *argv]
 
 
+def windows_popen_argv(argv: Sequence[str]) -> list[str]:
+    """Return argv safe for subprocess.Popen on Windows batch shims.
+
+    CreateProcess cannot execute .cmd/.bat files directly from an argv list.
+    Wrapping only those shims in ``cmd.exe /d /s /c`` preserves normal .exe
+    behavior and fixes WinError 193 for commands such as npx.cmd,
+    npm.cmd, and agent-browser.cmd.
+    """
+    parts = [str(part) for part in argv]
+    if not parts or not IS_WINDOWS:
+        return parts
+    executable = parts[0].lower()
+    if executable.endswith((".cmd", ".bat")):
+        return ["cmd.exe", "/d", "/s", "/c", *parts]
+    return parts
+
+
 # -----------------------------------------------------------------------------
 # Detached / hidden process creation
 # -----------------------------------------------------------------------------
@@ -99,6 +118,7 @@ def resolve_node_command(name: str, argv: Sequence[str]) -> list[str]:
 _CREATE_NEW_PROCESS_GROUP = 0x00000200
 _DETACHED_PROCESS = 0x00000008
 _CREATE_NO_WINDOW = 0x08000000
+_CREATE_BREAKAWAY_FROM_JOB = 0x01000000
 
 
 def windows_detach_flags() -> int:
@@ -118,6 +138,28 @@ def windows_detach_flags() -> int:
     - ``CREATE_NO_WINDOW`` -- suppress the brief cmd flash that would
       otherwise appear when launching a console app.  Redundant with
       DETACHED_PROCESS but explicit for clarity.
+    - ``CREATE_BREAKAWAY_FROM_JOB`` -- escape a parent Win32 job object.
+      Desktop launchers commonly put children in a job that is torn down
+      when the GUI/updater exits; without this bit, a "detached" gateway
+      watcher can still die with its parent.
+    """
+    if not IS_WINDOWS:
+        return 0
+    return (
+        _CREATE_NEW_PROCESS_GROUP
+        | _DETACHED_PROCESS
+        | _CREATE_NO_WINDOW
+        | _CREATE_BREAKAWAY_FROM_JOB
+    )
+
+
+def windows_detach_flags_without_breakaway() -> int:
+    """Return detach flags without CREATE_BREAKAWAY_FROM_JOB.
+
+    Some locked-down Windows job objects reject breakaway with
+    PermissionError from subprocess.Popen.  Callers that retry detached
+    spawns can use this helper for the fallback without duplicating the
+    raw Win32 constants.
     """
     if not IS_WINDOWS:
         return 0

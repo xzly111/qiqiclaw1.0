@@ -67,6 +67,7 @@ from typing import Dict, Any, Optional, List, Tuple
 from pathlib import Path
 from agent.auxiliary_client import call_llm
 from qiqiclaw_constants import get_qiqiclaw_home
+from qiqiclaw_cli._subprocess_compat import resolve_node_command, windows_hide_flags, windows_popen_argv
 from utils import is_truthy_value
 from qiqiclaw_cli.config import cfg_get
 
@@ -1445,9 +1446,13 @@ def _run_browser_command(
 
     # Keep concrete executable paths intact, even when they contain spaces.
     # Only the synthetic npx fallback needs to expand into multiple argv items.
-    cmd_prefix = ["npx", "agent-browser"] if browser_cmd == "npx agent-browser" else [browser_cmd]
+    cmd_prefix = (
+        resolve_node_command("npx", ["agent-browser"])
+        if browser_cmd == "npx agent-browser"
+        else [browser_cmd]
+    )
 
-    cmd_parts = cmd_prefix + backend_args + [
+    cmd_parts = windows_popen_argv(cmd_prefix) + backend_args + [
         "--json",
         command
     ] + args
@@ -1499,6 +1504,7 @@ def _run_browser_command(
                 stderr=stderr_fd,
                 stdin=subprocess.DEVNULL,
                 env=browser_env,
+                creationflags=windows_hide_flags(),
             )
         finally:
             os.close(stdout_fd)

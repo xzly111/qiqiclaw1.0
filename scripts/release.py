@@ -947,7 +947,7 @@ def get_pr_number(subject: str) -> str:
     return None
 
 
-def generate_changelog(commits, tag_name, semver, repo_url="https://github.com/NousResearch/qiqiclaw",
+def generate_changelog(commits, tag_name, semver, repo_url="https://github.com/xzly111/qiqiclaw",
                        prev_tag=None, first_release=False):
     """Generate markdown changelog from categorized commits."""
     lines = []

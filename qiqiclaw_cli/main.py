@@ -5727,7 +5727,7 @@ def _update_via_zip(args):
 
     branch = "main"
     zip_url = (
-        f"https://github.com/NousResearch/qiqiclaw/archive/refs/heads/{branch}.zip"
+        f"https://github.com/xzly111/qiqiclaw/archive/refs/heads/{branch}.zip"
     )
 
     print("→ 正在下载最新版本...")
@@ -6043,12 +6043,12 @@ def _restore_stashed_changes(
 # =========================================================================
 
 OFFICIAL_REPO_URLS = {
-    "https://github.com/NousResearch/qiqiclaw.git",
-    "git@github.com:NousResearch/qiqiclaw.git",
-    "https://github.com/NousResearch/qiqiclaw",
-    "git@github.com:NousResearch/qiqiclaw",
+    "https://github.com/xzly111/qiqiclaw.git",
+    "git@github.com:xzly111/qiqiclaw.git",
+    "https://github.com/xzly111/qiqiclaw",
+    "git@github.com:xzly111/qiqiclaw",
 }
-OFFICIAL_REPO_URL = "https://github.com/NousResearch/qiqiclaw.git"
+OFFICIAL_REPO_URL = "https://github.com/xzly111/qiqiclaw.git"
 SKIP_UPSTREAM_PROMPT_FILE = ".skip_upstream_prompt"
 
 
@@ -6182,7 +6182,7 @@ def _sync_with_upstream_if_needed(git_cmd: list[str], cwd: Path) -> None:
         # Ask user if they want to add upstream
         print()
         print("ℹ Your fork is not tracking the official QiQi claw repository.")
-        print("  This means you may miss updates from NousResearch/qiqiclaw.")
+        print("  This means you may miss updates from xzly111/qiqiclaw.")
         print()
         try:
             response = (
@@ -6196,7 +6196,7 @@ def _sync_with_upstream_if_needed(git_cmd: list[str], cwd: Path) -> None:
             print("→ 正在添加上游远程仓库...")
             if _add_upstream_remote(git_cmd, cwd):
                 print(
-                    "  ✓ Added upstream: https://github.com/NousResearch/qiqiclaw.git"
+                    "  ✓ Added upstream: https://github.com/xzly111/qiqiclaw.git"
                 )
                 has_upstream = True
             else:
@@ -6204,7 +6204,7 @@ def _sync_with_upstream_if_needed(git_cmd: list[str], cwd: Path) -> None:
                 return
         else:
             print(
-                "  Skipped. Run 'git remote add upstream https://github.com/NousResearch/qiqiclaw.git' to add later."
+                "  Skipped. Run 'git remote add upstream https://github.com/xzly111/qiqiclaw.git' to add later."
             )
             _mark_skip_upstream_prompt()
             return

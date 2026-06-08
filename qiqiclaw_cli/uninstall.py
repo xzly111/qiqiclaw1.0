@@ -468,7 +468,7 @@ def run_uninstall(args):
         print(f"  {qiqiclaw_home}/")
         print()
         print("稍后使用现有设置重新安装：")
-        print(color("  curl -fsSL https://raw.githubusercontent.com/NousResearch/qiqiclaw/main/scripts/install.sh | bash", Colors.DIM))
+        print(color("  curl -fsSL https://raw.githubusercontent.com/xzly111/qiqiclaw/main/scripts/install.sh | bash", Colors.DIM))
         print()
 
     print(color("重新加载您的 shell 以完成该过程：", Colors.YELLOW))
