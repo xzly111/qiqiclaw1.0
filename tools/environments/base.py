@@ -487,27 +487,53 @@ class BaseEnvironment(ABC):
         # U+FFFD substitution rather than clobbering the whole buffer.
         decoder = codecs.getincrementaldecoder("utf-8")(errors="replace")
 
+        def _drain_iterable(stream):
+            # Fallback path: stream is not backed by a usable OS fd. This covers
+            # in-memory ProcessHandle adapters and tests that expose stdout as a
+            # plain iterator of already-collected output.
+            try:
+                for piece in stream:
+                    if piece is None:
+                        continue
+                    if isinstance(piece, bytes):
+                        output_chunks.append(decoder.decode(piece))
+                    else:
+                        output_chunks.append(str(piece))
+            except Exception:
+                pass
+            finally:
+                try:
+                    tail = decoder.decode(b"", final=True)
+                    if tail:
+                        output_chunks.append(tail)
+                except Exception:
+                    pass
+
         def _drain():
-            stdout = getattr(proc, "stdout", None)
-            if stdout is None:
+            stream = getattr(proc, "stdout", None)
+            if stream is None:
                 return
 
+            fileno = getattr(stream, "fileno", None)
             try:
-                fd = stdout.fileno()
-            except (AttributeError, OSError, ValueError, TypeError):
-                # Test doubles and some non-standard process wrappers expose an
-                # iterable/text stream without a real file descriptor. Fall
-                # back to a simple drain path so background helper threads do
-                # not explode during teardown.
+                fd = fileno() if callable(fileno) else None
+            except Exception:
+                fd = None
+            if not isinstance(fd, int) or fd < 0:
+                _drain_iterable(stream)
+                return
+
+            # Windows select() only supports sockets, not anonymous pipe fds
+            # from subprocess stdout.  Blocking os.read() is safe here because
+            # it runs in a daemon drain thread and EOF arrives when bash exits.
+            if os.name == "nt":
                 try:
-                    for chunk in stdout:
-                        if isinstance(chunk, bytes):
-                            output_chunks.append(
-                                decoder.decode(chunk, final=False)
-                            )
-                        elif chunk:
-                            output_chunks.append(str(chunk))
-                except Exception:
+                    while True:
+                        chunk = os.read(fd, 4096)
+                        if not chunk:
+                            break
+                        output_chunks.append(decoder.decode(chunk))
+                except (ValueError, OSError):
                     pass
                 finally:
                     try:
@@ -581,6 +607,7 @@ class BaseEnvironment(ABC):
             )
 
         try:
+            poll_sleep = 0.005
             while proc.poll() is None:
                 _iter_count += 1
                 if is_interrupted():
@@ -634,7 +661,9 @@ class BaseEnvironment(ABC):
                     _last_heartbeat = time.monotonic()
                     _cb_was_none = _cb_now_none
 
-                time.sleep(0.2)
+                time.sleep(poll_sleep)
+                if poll_sleep < 0.2:
+                    poll_sleep = min(poll_sleep * 1.5, 0.2)
         except (KeyboardInterrupt, SystemExit):
             # Signal arrived (SIGTERM/SIGHUP/SIGINT) or sys.exit() was called
             # while we were polling.  The local backend spawns subprocesses

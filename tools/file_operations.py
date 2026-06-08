@@ -29,6 +29,7 @@ import os
 import re
 import difflib
 import fnmatch
+import sys
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from typing import Optional, List, Dict, Any
@@ -52,6 +53,41 @@ _HOME = str(Path.home())
 WRITE_DENIED_PATHS = build_write_denied_paths(_HOME)
 
 WRITE_DENIED_PREFIXES = build_write_denied_prefixes(_HOME)
+
+
+def _is_windows_shell_environment() -> bool:
+    """Return True when shell file ops are likely targeting Git Bash on Windows."""
+    if os.name == "nt":
+        return True
+    platform_name = sys.platform.lower()
+    if platform_name.startswith(("win", "msys", "cygwin")):
+        return True
+    env = os.environ
+    return bool(
+        env.get("MSYSTEM")
+        or env.get("WINDIR")
+        or env.get("COMSPEC")
+        or env.get("OS") == "Windows_NT"
+    )
+
+
+def _windows_path_to_git_bash_path(path: str) -> str:
+    """Convert Windows absolute paths to Git Bash/MSYS paths for shell commands."""
+    if not path:
+        return path
+
+    drive_match = re.match(r"^([a-zA-Z]):([\\/].*)?$", path)
+    if drive_match:
+        drive = drive_match.group(1).lower()
+        tail = drive_match.group(2) or ""
+        tail = tail.replace("\\", "/").lstrip("/")
+        return f"/{drive}/{tail}" if tail else f"/{drive}"
+
+    if path.startswith("\\\\") or path.startswith("//"):
+        # Git Bash accepts UNC paths as //server/share/path.
+        return "//" + path.lstrip("\\/").replace("\\", "/")
+
+    return path
 
 
 def _get_safe_write_root() -> Optional[str]:
@@ -439,6 +475,9 @@ class ShellFileOperations(FileOperations):
         """
         if not path:
             return path
+
+        if _is_windows_shell_environment():
+            path = _windows_path_to_git_bash_path(path)
         
         # Handle ~ and ~user
         if path.startswith('~'):

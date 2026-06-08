@@ -7,6 +7,7 @@ from unittest.mock import MagicMock
 
 from tools.file_operations import (
     _is_write_denied,
+    _windows_path_to_git_bash_path,
     WRITE_DENIED_PATHS,
     WRITE_DENIED_PREFIXES,
     ReadResult,
@@ -270,6 +271,39 @@ class TestShellFileOpsHelpers:
         env = MagicMock(spec=[])  # no cwd attribute
         ops = ShellFileOperations(env)
         assert ops.cwd == "/"
+
+    def test_windows_drive_path_converts_for_git_bash(self):
+        assert (
+            _windows_path_to_git_bash_path(r"C:\Users\Administrator\Desktop\a.md")
+            == "/c/Users/Administrator/Desktop/a.md"
+        )
+
+    def test_windows_forward_slash_drive_path_converts_for_git_bash(self):
+        assert (
+            _windows_path_to_git_bash_path("D:/work/qiqiclaw/config.yaml")
+            == "/d/work/qiqiclaw/config.yaml"
+        )
+
+    def test_windows_drive_root_converts_for_git_bash(self):
+        assert _windows_path_to_git_bash_path("C:") == "/c"
+        assert _windows_path_to_git_bash_path(r"C:\\") == "/c"
+
+    def test_windows_unc_path_converts_for_git_bash(self):
+        assert (
+            _windows_path_to_git_bash_path(r"\\server\share\folder\file.txt")
+            == "//server/share/folder/file.txt"
+        )
+
+    def test_expand_path_converts_windows_path_when_windows_shell(self, file_ops, monkeypatch):
+        monkeypatch.setattr(
+            "tools.file_operations._is_windows_shell_environment",
+            lambda: True,
+        )
+
+        assert (
+            file_ops._expand_path(r"C:\Users\Administrator\Desktop\a.md")
+            == "/c/Users/Administrator/Desktop/a.md"
+        )
 
 
 class TestSearchPathValidation:

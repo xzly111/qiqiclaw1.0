@@ -179,6 +179,53 @@ class TestInitSessionFailure:
         assert calls[0]["login"] is True
 
 
+class _FakePipe:
+    def __init__(self, chunks: list[bytes]):
+        self._chunks = list(chunks)
+
+    def fileno(self):
+        return 99
+
+    def close(self):
+        pass
+
+
+class TestWaitForProcessDrain:
+    def test_windows_pipe_drain_does_not_use_select(self, monkeypatch):
+        env = _TestableEnv()
+        proc = MagicMock()
+        proc.stdout = _FakePipe([b"HELLO", b"_WINDOWS\n", b""])
+        proc.returncode = 0
+        proc.poll.side_effect = [None, 0]
+
+        def fail_select(*args, **kwargs):
+            raise AssertionError("select() must not be used for Windows pipes")
+
+        def fake_read(fd, size):
+            return proc.stdout._chunks.pop(0)
+
+        monkeypatch.setattr("tools.environments.base.os.name", "nt")
+        monkeypatch.setattr("tools.environments.base.select.select", fail_select)
+        monkeypatch.setattr("tools.environments.base.os.read", fake_read)
+
+        result = env._wait_for_process(proc, timeout=5)
+
+        assert result["returncode"] == 0
+        assert result["output"] == "HELLO_WINDOWS\n"
+
+    def test_iterable_stdout_fallback_preserves_output(self):
+        env = _TestableEnv()
+        proc = MagicMock()
+        proc.stdout = iter(["plain ", b"bytes\n"])
+        proc.returncode = 0
+        proc.poll.return_value = 0
+
+        result = env._wait_for_process(proc, timeout=5)
+
+        assert result["returncode"] == 0
+        assert result["output"] == "plain bytes\n"
+
+
 class TestCwdMarker:
     def test_marker_contains_session_id(self):
         env = _TestableEnv()

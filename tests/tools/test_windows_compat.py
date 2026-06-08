@@ -83,6 +83,57 @@ class TestKillpgGuarded:
 
 
 class TestWindowsDetachFlags:
+    def test_local_detects_msys_windows_environment(self, monkeypatch):
+        import tools.environments.local as local_mod
+
+        monkeypatch.setattr(local_mod.os, "name", "posix")
+        monkeypatch.setattr(local_mod.sys, "platform", "linux")
+        monkeypatch.setattr(local_mod.platform, "system", lambda: "Linux")
+        monkeypatch.setenv("MSYSTEM", "MINGW64")
+
+        assert local_mod._detect_windows_host() is True
+
+    def test_msys_drive_root_converts_to_valid_windows_root(self, monkeypatch):
+        import tools.environments.local as local_mod
+
+        monkeypatch.setattr(local_mod, "_IS_WINDOWS", True)
+
+        assert local_mod._msys_to_windows_path("/c") == "C:\\"
+        assert local_mod._msys_to_windows_path("/c/Users/Admin") == r"C:\Users\Admin"
+
+    def test_resolve_safe_cwd_normalizes_msys_path(self, monkeypatch):
+        import tools.environments.local as local_mod
+
+        monkeypatch.setattr(local_mod, "_IS_WINDOWS", True)
+        monkeypatch.setattr(
+            local_mod.os.path,
+            "isdir",
+            lambda path: path == r"C:\Users\Admin\Project",
+        )
+
+        assert local_mod._resolve_safe_cwd("/c/Users/Admin/Project") == r"C:\Users\Admin\Project"
+
+    def test_extract_cwd_from_output_normalizes_msys_path(self, monkeypatch):
+        import tools.environments.local as local_mod
+        from tools.environments.local import LocalEnvironment
+
+        monkeypatch.setattr(local_mod, "_IS_WINDOWS", True)
+        monkeypatch.setattr(
+            local_mod.os.path,
+            "isdir",
+            lambda path: path == r"C:\Users\Admin\Project",
+        )
+
+        with patch.object(LocalEnvironment, "init_session", autospec=True, return_value=None):
+            env = LocalEnvironment(cwd=r"C:\Users\Admin", timeout=10)
+
+        marker = env._cwd_marker
+        result = {"output": f"payload\n{marker}/c/Users/Admin/Project{marker}\n"}
+        env._extract_cwd_from_output(result)
+
+        assert env.cwd == r"C:\Users\Admin\Project"
+        assert result["output"] == "payload"
+
     def test_detach_flags_include_job_breakaway_on_windows(self, monkeypatch):
         import qiqiclaw_cli._subprocess_compat as compat
 

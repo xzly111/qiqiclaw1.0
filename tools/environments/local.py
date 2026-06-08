@@ -5,13 +5,32 @@ import platform
 import shutil
 import signal
 import subprocess
+import sys
 import tempfile
 import time
 
 from qiqiclaw_cli._subprocess_compat import windows_hide_flags
 from tools.environments.base import BaseEnvironment, _pipe_stdin
 
-_IS_WINDOWS = platform.system() == "Windows"
+
+def _detect_windows_host() -> bool:
+    """Detect native Windows and Git Bash/MSYS/Cygwin Python variants."""
+    if os.name == "nt" or sys.platform.lower().startswith(("win", "msys", "cygwin")):
+        return True
+    try:
+        if platform.system() == "Windows":
+            return True
+    except Exception:
+        pass
+    return bool(
+        os.environ.get("MSYSTEM")
+        or os.environ.get("WINDIR")
+        or os.environ.get("COMSPEC")
+        or os.environ.get("OS") == "Windows_NT"
+    )
+
+
+_IS_WINDOWS = _detect_windows_host()
 
 
 def _msys_to_windows_path(path: str) -> str:
@@ -28,7 +47,7 @@ def _msys_to_windows_path(path: str) -> str:
     if m:
         drive = m.group(1).upper()
         rest = (m.group(2) or '').replace('/', '\\')
-        return f"{drive}:{rest}"
+        return f"{drive}:{rest or chr(92)}"
     return path
 
 
@@ -39,7 +58,15 @@ def _resolve_safe_cwd(cwd: str) -> str:
     normalized = _msys_to_windows_path(cwd)
     if os.path.isdir(normalized):
         return normalized
-    return cwd
+    parent = os.path.dirname(normalized)
+    while parent:
+        if os.path.isdir(parent):
+            return parent
+        next_parent = os.path.dirname(parent)
+        if next_parent == parent:
+            break
+        parent = next_parent
+    return tempfile.gettempdir()
 
 
 # QiQi claw-internal env vars that should NOT leak into terminal subprocesses.
@@ -390,6 +417,10 @@ class LocalEnvironment(BaseEnvironment):
         args = [bash, "-l", "-c", cmd_string] if login else [bash, "-c", cmd_string]
         run_env = _make_run_env(self.env)
 
+        safe_cwd = _resolve_safe_cwd(self.cwd)
+        if safe_cwd != self.cwd:
+            self.cwd = safe_cwd
+
         popen_kwargs = {"creationflags": windows_hide_flags()} if _IS_WINDOWS else {}
 
         proc = subprocess.Popen(
@@ -487,17 +518,30 @@ class LocalEnvironment(BaseEnvironment):
                 pass
 
     def _update_cwd(self, result: dict):
-        """Read CWD from temp file (local-only, no round-trip needed)."""
+        """Read CWD from temp file, normalizing Git Bash paths on Windows."""
         try:
-            with open(self._cwd_file) as f:
+            with open(self._cwd_file, encoding="utf-8") as f:
                 cwd_path = f.read().strip()
-            if cwd_path:
+            if _IS_WINDOWS:
+                cwd_path = _msys_to_windows_path(cwd_path)
+            if cwd_path and os.path.isdir(cwd_path):
                 self.cwd = cwd_path
         except (OSError, FileNotFoundError):
             pass
 
         # Still strip the marker from output so it's not visible
         self._extract_cwd_from_output(result)
+
+    def _extract_cwd_from_output(self, result: dict):
+        """Strip cwd marker and keep Windows cwd values in native form."""
+        prev_cwd = self.cwd
+        super()._extract_cwd_from_output(result)
+        if self.cwd != prev_cwd:
+            normalized = _msys_to_windows_path(self.cwd) if _IS_WINDOWS else self.cwd
+            if normalized and os.path.isdir(normalized):
+                self.cwd = normalized
+            else:
+                self.cwd = prev_cwd
 
     def cleanup(self):
         """Clean up temp files."""
